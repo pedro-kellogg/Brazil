@@ -1,6 +1,6 @@
 # Prompt used to build this dashboard
 
-Built with Claude (Anthropic) acting as an AI coding agent. The conversation had three prompts.
+Built with Claude (Anthropic) acting as an AI coding agent. The conversation had three prompts plus a follow-up.
 
 ## Prompt 1: scoping
 
@@ -39,6 +39,8 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
 ## Prompt 3: delivery format
 
 > Please output it in a way I can upload the project on Github and open/run it in Streamlit
+>
+> *(Follow-up: keep it as simple as previous apps: just upload to GitHub and run in Streamlit.)*
 
 ## Design decisions the agent made (and why)
 
@@ -52,6 +54,6 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
 - **10-year yield:** Brazil publishes no constant-maturity 10-year rate, so it is interpolated at exactly
   10 years between the two Tesouro Direto NTN-F bonds that bracket it.
 - **Real policy rate:** ex-ante, (1 + Selic) / (1 + Focus median 12-month-ahead IPCA expectation) − 1.
-- **Refresh:** a GitHub Actions cron job (daily) fetches the data and commits it; Streamlit Community Cloud
-  redeploys the app on each push. The app also has a manual "Fetch latest data now" button. If a source
-  fails, cached data are used and the chart is flagged stale.
+- **Refresh:** the app itself re-fetches every source at most every 6 hours (Streamlit cache with a TTL),
+  plus a manual "Fetch latest data now" button. No separate scheduler to set up. If a source fails, cached
+  data are used and the chart is flagged stale.

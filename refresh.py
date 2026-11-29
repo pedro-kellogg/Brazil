@@ -3,9 +3,8 @@
     python refresh.py            # fetch every source, update data/raw, data/state.json and logs/
     python refresh.py --offline  # recompute state and checks from the cache only (no network)
 
-Run daily by .github/workflows/refresh.yml, which commits the results; Streamlit
-Community Cloud then redeploys the app with the new data. Exits with code 1 if
-any source failed (its cached copy is kept), so failures show up in GitHub Actions.
+Optional: the Streamlit app refreshes itself. Use this from a terminal or a cron job.
+Exits with code 1 if any source failed (its cached copy is kept).
 """
 import argparse
 import sys

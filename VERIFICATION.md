@@ -43,10 +43,8 @@ Seven parser tests (`tests/test_parsers.py`) built from real responses also run 
 
 ## 3. Successful refresh
 
-After the first run of the GitHub Action (*Actions → Refresh dashboard → Run workflow*), attach:
-- a screenshot of the green run in the **Actions** tab. Its log prints `ok <series>` for each of the 17
-  sources, then the latest-observation table;
-- `logs/refresh_log.csv`, which gains one line per run, e.g.
-  `2026-11-29T10:01:12+00:00,schedule,ok,17,0,,2/2`; and
-- a screenshot of the Streamlit app header showing *Last successful refresh* next to each chart's
-  *Latest obs.*
+Open the deployed app (the first visit triggers a fetch from every source) and screenshot:
+- the header showing **Last successful refresh** next to each chart's **Latest obs.**, and
+- the sidebar **Refresh log**, where a successful run reads `automatic (app) · ok · 17 sources ok · 0 failed · 2/2 checks`.
+
+Clicking **Fetch latest data now** adds another line with trigger `manual (app)`.

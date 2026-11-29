@@ -2,8 +2,8 @@
 
     streamlit run app.py
 
-Data come from data/raw/, which the scheduled GitHub Action refreshes daily
-(see .github/workflows/refresh.yml). The sidebar button fetches fresh data on demand.
+The app re-fetches every source at most every REFRESH_HOURS (default 6) and caches
+the result in data/raw/. The sidebar button fetches fresh data on demand.
 """
 from __future__ import annotations
 
@@ -146,9 +146,25 @@ st.markdown("""
   div[data-testid="stMetricValue"] { font-size: 1.55rem; }
 </style>""", unsafe_allow_html=True)
 
+# ---- automatic refresh: fetch every source at most once every REFRESH_HOURS.
+# Streamlit caches the result, so visitors in between see the cached data
+# instantly. If a source fails, its bundled/cached copy is used and flagged stale.
+REFRESH_HOURS = 6
+
+
+@st.cache_data(ttl=REFRESH_HOURS * 3600,
+               show_spinner="Fetching the latest data from BCB, IBGE, Tesouro, BIS and World Bank (up to a minute)…")
+def auto_refresh() -> str:
+    try:
+        return run_refresh(trigger="automatic (app)", log=lambda m: None)["last_attempt_status"]
+    except Exception as e:  # never block the app: fall back to the cached data
+        return f"failed: {e}"
+
+
+auto_refresh()
 state = load_state()
 LAST_OK = (fmt_time(state["last_successful_refresh"]) if state.get("last_successful_refresh")
-           else "not yet: showing the 28 Nov 2026 snapshot until the first scheduled run")
+           else "not yet: showing the bundled 28 Nov 2026 snapshot")
 
 # ---- sidebar: refresh controls and log
 with st.sidebar:
@@ -156,16 +172,15 @@ with st.sidebar:
     st.markdown(f"**Last successful refresh**  \n{LAST_OK}")
     st.markdown(f"**Last attempt**  \n{fmt_time(state.get('last_attempt'))}  \n"
                 f"Status: `{state.get('last_attempt_status', 'n/a')}`")
-    st.caption("Scheduled: daily at 10:00 UTC (07:00 Brasília) by GitHub Actions, which commits the new data; "
-               "Streamlit Cloud then redeploys the app.")
+    st.caption(f"Schedule: the app pulls fresh data from every source automatically every {REFRESH_HOURS} hours "
+               "(on the first visit after that). Each series' latest observation is shown on its chart.")
     if st.button("Fetch latest data now", type="primary", width="stretch"):
         box = st.status("Fetching from BCB, IBGE, Tesouro, BIS, World Bank…", expanded=True)
         new_state = run_refresh(trigger="manual (app)", log=box.write)
         box.update(label=f"Refresh: {new_state['last_attempt_status']}",
                    state="complete" if not new_state["stale"] else "error")
-        st.cache_data.clear()
+        get_charts.clear()
         st.rerun()
-    st.caption("A manual refresh updates this running app only; the daily job is what saves data to GitHub.")
     log = LOGS / "refresh_log.csv"
     if log.exists():
         st.subheader("Refresh log")

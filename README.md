@@ -22,74 +22,44 @@ Every chart card shows its units, frequency, source (linked), latest observation
 and quotation convention. The header and sidebar show the **last successful refresh** separately from
 each series' latest observation.
 
-## Run it on your computer
+## Deploy (same as any Streamlit app)
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
+1. Unzip, then upload the **contents** of the `brazil-dashboard` folder to a new GitHub repo, so that
+   `app.py` sits at the top level. Include the hidden `.streamlit/` folder if you want the theme (on a Mac,
+   press ⌘⇧. in Finder to show it). It is optional.
+2. At [share.streamlit.io](https://share.streamlit.io): **Create app** → pick the repo, branch `main`,
+   main file `app.py` → Deploy.
 
-The app opens at http://localhost:8501 using the data in `data/raw/`. Click **Fetch latest data now** in
-the sidebar to pull fresh data from every source (about 30–60 seconds), or run `python refresh.py`.
-
-## Put it on GitHub and Streamlit Community Cloud
-
-1. **Create a GitHub repository.** Create a new repo (public is simplest), e.g. `brazil-macro-dashboard`.
-   Upload everything in this folder, *including the hidden `.github/` and `.streamlit/` folders*. On a Mac,
-   press ⌘⇧. in Finder to show hidden folders, or push with git:
-   ```bash
-   cd brazil-dashboard
-   git init && git add . && git commit -m "Brazil macro dashboard"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/brazil-macro-dashboard.git
-   git push -u origin main
-   ```
-2. **Allow the scheduled job to save data.** In the repo, go to **Settings → Actions → General → Workflow
-   permissions**, choose *Read and write permissions* and click Save.
-3. **Run the first refresh.** Go to **Actions → Refresh dashboard → Run workflow**. After about 2 minutes it
-   turns green and commits fresh data (`data/`, `logs/`). From now on it runs every day at 10:00 UTC.
-4. **Deploy on Streamlit.** At [share.streamlit.io](https://share.streamlit.io), sign in with GitHub and
-   click **Create app**. Pick the repo, branch `main` and main file `app.py`. Under *Advanced settings*,
-   choose Python 3.12, then click Deploy.
-
-Streamlit Cloud redeploys automatically whenever the daily job pushes new data, so the app is always
-current.
+That's it. To run on your own computer: `pip install -r requirements.txt` then `streamlit run app.py`.
 
 ## How the refresh works
 
-```
-GitHub Actions (daily 10:00 UTC, or "Run workflow")
-  ├─ python -m pytest      parser tests against saved real API responses
-  ├─ python refresh.py     fetch every source → data/raw/*.csv, data/state.json
-  │                        cross-checks → logs/refresh_log.csv, logs/latest_run.md
-  └─ git commit + push     → Streamlit Cloud redeploys app.py with the new data
-```
-
-- If a source is down, its last good copy is kept, its chart shows a red **stale** badge, and the run is
-  marked failed in GitHub Actions so you notice.
-- *Last successful refresh* only advances when **every** source succeeds.
-- Every refresh runs two automatic cross-checks, shown at the bottom of the app:
-  - GDP per capita for the latest full year vs. the World Bank's own figure (must agree within 2%).
+- **Automatic:** the app pulls every series from its source at most every **6 hours** (`REFRESH_HOURS` in
+  `app.py`). The first visit after that triggers the fetch, which takes up to a minute; everyone else sees
+  the cached result instantly.
+- **Manual:** the sidebar button **Fetch latest data now** refreshes on demand.
+- The header shows **Last successful refresh** (only advances when *every* source succeeds), separately
+  from each chart's **Latest obs.** The sidebar shows the **refresh log** (one line per run), which is the
+  evidence of a successful refresh.
+- If a source is down, its last good copy is used and its chart shows a red **stale** badge. The repo ships
+  with a snapshot of every series taken on 28 Nov 2026, so the app always has something to show.
+- Two automatic cross-checks run on every refresh, shown at the bottom of the app:
+  - GDP per capita vs. the World Bank's own figure (within 2%).
   - IPCA 12-month inflation compounded from BCB monthly data vs. IBGE's published figure (within 0.05 pp).
-- The **Fetch latest data now** button refreshes the running app only. Streamlit Cloud's disk is
-  temporary, so the daily GitHub job is what saves data permanently.
-
-The repository ships with a snapshot of every series taken on 28 Nov 2026, so the app works before the
-first scheduled run.
+- Optional: `python refresh.py` does the same refresh from the command line, e.g. from a cron job.
 
 ## Files
 
 ```
 app.py                         Streamlit app
-refresh.py                     command-line refresh (used by the scheduler)
+refresh.py                     optional command-line refresh
 dashboard/sources.py           one fetcher + parser per source API
 dashboard/registry.py          list of raw series, with links to check each by hand
 dashboard/indicators.py        transformations, chart definitions, cross-checks
 dashboard/pipeline.py          fetch → cache → state → logs
 tests/test_parsers.py          parser tests using real API responses
-.github/workflows/refresh.yml  daily schedule
 .streamlit/config.toml         theme
-data/raw/                      latest copy of every raw series
+data/raw/                      latest copy of every raw series (bundled snapshot to start)
 data/state.json                refresh status per series
 logs/refresh_log.csv           one line per refresh run
 logs/latest_run.md             latest observation of every series + check results

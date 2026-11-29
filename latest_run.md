@@ -1,6 +1,6 @@
-# Latest refresh: 28 Nov 2026, 22:52 UTC (19:52 Brasília)
+# Latest refresh: 29 Nov 2026, 16:03 UTC (13:03 Brasília)
 
-Status: **offline rebuild** (trigger: seed snapshot (28 Nov 2026))  
+Status: **offline rebuild** (trigger: bundled snapshot (28 Nov 2026))  
 Last fully successful refresh: never
 
 ## Series pulled
