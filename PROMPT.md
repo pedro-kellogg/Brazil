@@ -55,6 +55,10 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
   from its first available observation.
 - Time range opens on 10Y; a Custom option adds a year-range slider. Fixed: empty early BCB date windows
   no longer mark a series stale; monthly dates aligned so "12 months earlier" figures always resolve.
+- Moved from Streamlit to GitHub only: a scheduled GitHub Action (twice a day) fetches the data, rebuilds a
+  static page and publishes it on GitHub Pages. Each chart shows units under the title and source plus
+  latest value · date under the chart; the question is back on the page; refresh status sits in a
+  right-hand panel.
 
 ## Design decisions the agent made (and why)
 
@@ -69,6 +73,6 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
 - **10-year yield:** Brazil publishes no constant-maturity 10-year rate, so it is interpolated at exactly
   10 years between the two Tesouro Direto NTN-F bonds that bracket it.
 - **Real policy rate:** ex-ante, (1 + Selic) / (1 + Focus median 12-month-ahead IPCA expectation) − 1.
-- **Refresh:** the app itself re-fetches every source at most every 6 hours (Streamlit cache with a TTL),
-  plus a manual "Fetch latest data now" button. No separate scheduler to set up. If a source fails, cached
-  data are used and the chart is flagged stale.
+- **Refresh:** a GitHub Actions workflow runs twice a day (and on demand), fetches every source, commits
+  the data and log, and republishes the page. If a source fails, cached data are used and the chart is
+  flagged stale.

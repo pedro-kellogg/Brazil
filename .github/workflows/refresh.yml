@@ -1,0 +1,75 @@
+name: Refresh dashboard
+
+# Fetches every series from its primary source, rebuilds the page, saves the data and
+# log to the repository, and publishes docs/ to GitHub Pages.
+on:
+  schedule:
+    - cron: "17 10 * * *"     # 10:17 UTC = 07:17 Brasília
+    - cron: "17 22 * * *"     # 22:17 UTC = 19:17 Brasília
+  workflow_dispatch:          # "Run workflow" button for a manual refresh
+  push:                       # rebuild when the code changes
+    branches: [main]
+    paths: ["dashboard/**", "refresh.py", "requirements.txt", ".github/workflows/refresh.yml"]
+
+permissions:
+  contents: write             # commit data/, logs/ and docs/
+  pages: write                # publish to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Test parsers
+        run: python -m pytest -q
+
+      - name: Fetch data and rebuild the page
+        id: refresh
+        continue-on-error: true   # a failed source keeps its last good data; still publish
+        run: python refresh.py --trigger "${{ github.event_name }}"
+
+      - name: Save data, log and page to the repository
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data logs docs
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Data refresh $(date -u +'%Y-%m-%d %H:%M UTC') [${{ steps.refresh.outcome }}]"
+            git pull --rebase origin main
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Publish to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Flag a partial refresh
+        if: steps.refresh.outcome == 'failure'
+        run: |
+          echo "::error::At least one source failed; its chart shows the last good data and a 'stale' badge."
+          exit 1

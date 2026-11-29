@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brazil Macro Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Crect width='20' height='14' fill='%23009c3b'/%3E%3Cpolygon points='10,1.7 18.3,7 10,12.3 1.7,7' fill='%23ffdf00'/%3E%3Ccircle cx='10' cy='7' r='3.5' fill='%23002776'/%3E%3C/svg%3E">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4; --surface: #ffffff; --border: #e3e3df;
+    --text: #191919; --text-2: #5f5f5c; --text-3: #8a8a86;
+    --grid: rgba(128,128,128,0.18); --axis: rgba(128,128,128,0.45); --band: rgba(37,125,224,0.12); --neutral: #9a9a96;
+    --s1: #257de0; --s2: #f47230; --s3: #00a383; --neg: #ec4647;
+    --ok: #0a7d24; --bad: #c62828; --chip: #f0f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #121212; --surface: #1c1c1c; --border: #2e2e2e;
+      --text: #efefef; --text-2: #b0b0ac; --text-3: #85857f;
+      --band: rgba(51,140,237,0.16); --neutral: #8a8a86;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --neg: #eb6263;
+      --ok: #4caf50; --bad: #ef5350; --chip: #262626;
+    }
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px;
+          max-width: 1480px; margin: 0 auto; padding: 28px 24px 48px; }
+  @media (max-width: 1100px) { .page { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .page { padding: 20px 14px 40px; } .card { padding: 14px 12px 10px; } }
+
+  /* header */
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 28px; }
+  h1 { display: flex; align-items: center; gap: .35em; margin: 0; font-size: clamp(28px, 3.4vw, 42px); line-height: 1.1; }
+  h1 svg { height: .72em; width: auto; border-radius: 2px; }
+  .question { margin: 8px 0 0; color: var(--text-2); max-width: 780px; }
+  .question strong { color: var(--text); }
+  .range { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .range .lbl { font-size: 13px; color: var(--text-2); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+                background: var(--surface); color: var(--text); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .custom { display: none; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); }
+  .custom.on { display: flex; }
+  .custom select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border);
+                   background: var(--surface); color: var(--text); }
+
+  /* tabs */
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin: 22px 0 4px; }
+  .tabs button { font: inherit; background: none; border: none; padding: 8px 0; color: var(--text-2); cursor: pointer;
+                 border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--s1); font-weight: 600; }
+  .panel[hidden] { display: none; }
+
+  /* sections and cards */
+  h2 { font-size: 22px; margin: 28px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+          padding: 18px 18px 12px; display: flex; flex-direction: column; }
+  .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .card h3 { margin: 0; font-size: 18px; line-height: 1.25; }
+  .sub { margin: 3px 0 12px; font-size: 13px; color: var(--text-2); }
+  .stale { display: inline-block; font-size: 11px; font-weight: 600; color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent);
+           border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: middle; }
+  .info { flex: none; background: none; border: none; padding: 2px; cursor: pointer; color: var(--text-3); line-height: 0; }
+  .info:hover, .info[aria-expanded="true"] { color: var(--text); }
+  .info svg { width: 20px; height: 20px; }
+  .pop { display: none; position: absolute; top: 46px; left: 12px; right: 12px; z-index: 20; max-height: 70vh; overflow-y: auto;
+         background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+         box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .pop.on { display: block; }
+  .pop h4 { margin: 0 0 8px; font-size: 14px; }
+  table.meta { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.meta th { text-align: left; vertical-align: top; width: 112px; font-weight: 500; color: var(--text-3); padding: 4px 10px 4px 0; }
+  table.meta td { padding: 4px 0; color: var(--text-2); }
+  table.meta a { color: inherit; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 2px; }
+  .kpi .l { font-size: 12px; color: var(--text-2); }
+  .kpi .v { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .kpi .d { font-size: 12px; color: var(--text-3); }
+  .chart { height: 320px; margin: 4px 0 0; }
+  .nodata { height: 320px; display: grid; place-items: center; color: var(--text-3); font-size: 14px; }
+  .foot { display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+          border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; font-size: 12px; }
+  .foot .src { color: var(--text-3); }
+  .foot .last { font-weight: 700; color: var(--s1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* checks tab */
+  .tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .tbl table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .tbl th, .tbl td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .tbl th { color: var(--text-2); font-weight: 600; }
+  .tbl td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tbl td.nw { white-space: nowrap; }
+  .tbl a { color: inherit; }
+  .pass { color: var(--ok); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
+
+  /* right-hand refresh panel */
+  aside { align-self: start; position: sticky; top: 20px; display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 1100px) { aside { position: static; } }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-size: 13px; }
+  .box h3 { margin: 0 0 10px; font-size: 16px; }
+  .box dl { margin: 0; display: grid; gap: 8px; }
+  .box dt { color: var(--text-3); font-size: 12px; }
+  .box dd { margin: 0; }
+  .box .ok { color: var(--ok); font-weight: 600; } .box .bad { color: var(--bad); font-weight: 600; }
+  .box a { color: var(--s1); }
+  .log { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .log td { padding: 4px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .log td + td { padding-left: 8px; }
+  footer { margin-top: 24px; color: var(--text-3); font-size: 12px; }
+  :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="page">
+<main>
+  <div class="head">
+    <div>
+      <h1><svg viewBox="0 0 20 14" aria-label="Brazilian flag"><rect width="20" height="14" fill="#009c3b"/><polygon points="10,1.7 18.3,7 10,12.3 1.7,7" fill="#ffdf00"/><circle cx="10" cy="7" r="3.5" fill="#002776"/><path d="M6.6,6.3 Q10,5.4 13.4,7.6" stroke="#fff" stroke-width="0.55" fill="none"/></svg><span>Brazil Macro Monitor</span></h1>
+      <p class="question"><strong>Question:</strong> Is Brazil's tight monetary policy bringing inflation back to target
+        without derailing growth, the public finances or the currency?</p>
+    </div>
+    <div class="range">
+      <span class="lbl">Time range</span>
+      <div class="seg" role="group" aria-label="Time range">
+        <button data-r="5">5Y</button>
+        <button data-r="10" aria-pressed="true">10Y</button>
+        <button data-r="real">Since beginning of Plano Real</button>
+        <button data-r="custom">Custom</button>
+      </div>
+      <div class="custom" id="custom">
+        <label>From <select id="y0"></select></label>
+        <label>to <select id="y1"></select></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="dash">Dashboard</button>
+    <button role="tab" aria-selected="false" data-tab="checks">Data checks</button>
+  </div>
+
+  <div class="panel" id="dash">
+    <section><h2>Currency and external position</h2><div class="grid" data-ids="reer,ca"></div></section>
+    <section><h2>Economy</h2><div class="grid" data-ids="growth,unemp,gdppc"></div></section>
+    <section><h2>Inflation and interest rates</h2><div class="grid" data-ids="inflation,rates"></div></section>
+    <section><h2>Public finances</h2><div class="grid" data-ids="primary,debt"></div></section>
+  </div>
+
+  <div class="panel" id="checks" hidden>
+    <h2>Automatic cross-checks (run on every refresh)</h2>
+    <div class="tbl" id="checks-tbl"></div>
+    <h2>Latest observation of every raw series</h2>
+    <div class="tbl" id="series-tbl"></div>
+  </div>
+
+  <footer>Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), BIS,
+    BLS via FRED, World Bank. Educational project, not investment advice.</footer>
+</main>
+
+<aside>
+  <div class="box" id="refresh"></div>
+  <div class="box" id="runlog"></div>
+</aside>
+</div>
+
+<script>
+{
+const DATA = /*__DATA__*/null;
+const PLANO_REAL = "1994-07-01";
+const LABEL_FMT = { reer: v => fmtN(v, 0), gdppc: v => "$" + fmtN(v, 0), growth: v => sign(v, 1) + "%",
+  unemp: v => fmtN(v, 1) + "%", debt: v => fmtN(v, 1) + "%", primary: v => sign(v, 2) + "%", ca: v => sign(v, 2) + "%" };
+const HOVER_FMT = { gdppc: "%{y:$,.0f}", reer: "%{y:,.0f}", growth: "%{y:.1f}%" };
+const STALE_SOURCES = { reer: ["usdbrl_m","us_cpi","ipca_m","bis_reer"], growth: ["gdp_yoy","ibcbr_sa"],
+  gdppc: ["gdp_usd_monthly","wb_pop"], unemp: ["unemployment"], inflation: ["ipca_12m","core_ms_m","core_ex0_m"],
+  rates: ["selic_target","ntnf","focus_ipca12m"], debt: ["gross_debt"], primary: ["primary_nfsp_12m"], ca: ["current_account_12m"] };
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmtN = (v, d) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sign = (v, d) => (v > 0 ? "+" : "") + fmtN(v, d);
+const ms = s => new Date(s).getTime();
+const iso = t => new Date(t).toISOString().slice(0, 10);
+
+// ---------------------------------------------------------------- refresh panel (right-hand side)
+const R = DATA.refresh;
+const okRun = R.status === "ok";
+document.getElementById("refresh").innerHTML = `
+  <h3>Data refresh</h3>
+  <dl>
+    <div><dt>Last successful refresh</dt><dd><strong>${esc(R.last_success)}</strong></dd></div>
+    <div><dt>Last run</dt><dd>${esc(R.last_attempt)}<br><span class="${okRun ? "ok" : "bad"}">${esc(R.status)}</span></dd></div>
+    <div><dt>Schedule</dt><dd>${esc(R.schedule)}</dd></div>
+    <div><dd><a href="${esc(R.runs_url)}" target="_blank" rel="noopener">See every run on GitHub Actions ↗</a></dd></div>
+  </dl>`;
+document.getElementById("runlog").innerHTML = `<h3>Refresh log</h3>` + (R.log.length
+  ? `<table class="log">${R.log.map(r => `<tr><td>${esc(r.run_utc.replace("T", " ").slice(0, 16))} UTC<br><span style="color:var(--text-3)">${esc(r.trigger)}</span></td><td class="${r.status === "ok" ? "pass" : r.status.startsWith("partial") ? "fail" : ""}">${esc(r.status.startsWith("partial") ? "partial" : r.status)}<br><span style="color:var(--text-3);font-weight:400">${esc(r.sources_ok)} ok · checks ${esc(r.checks_passed)}</span></td></tr>`).join("")}</table>`
+  : `<p style="color:var(--text-3);margin:0">No runs yet.</p>`);
+
+// ---------------------------------------------------------------- data checks tab
+const table = (rows, cols, num = []) => `<table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+  rows.map(r => `<tr>${cols.map(c => `<td class="${num.includes(c) ? "num" : c === "Latest obs." ? "nw" : ""}">${c === "Check against" && /^https?:/.test(r[c]) ? `<a href="${esc(r[c])}" target="_blank" rel="noopener">${esc(r[c])}</a>` : esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+document.getElementById("checks-tbl").innerHTML = table(DATA.checks.map(c => ({ "Check": c.check, "Our figure": c.ours,
+  "Reference": c.reference, "Difference": c.diff, "Result": c.pass ? "✓ Pass" : "✗ Fail" })),
+  ["Check", "Our figure", "Reference", "Difference", "Result"], ["Our figure", "Reference", "Difference"]);
+document.getElementById("series-tbl").innerHTML = table(DATA.series.map(s => ({ ...s,
+  "Value": typeof s.Value === "number" ? s.Value.toLocaleString("en-US", { maximumFractionDigits: 4 }) : s.Value })),
+  ["Series", "Status", "Latest obs.", "Value", "Fetched", "Check against"], ["Value"]);
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== b.dataset.tab);
+  if (b.dataset.tab === "dash") renderAll();
+}));
+
+// ---------------------------------------------------------------- time window
+let win = { years: 10 };
+const thisYear = new Date().getFullYear();
+for (const id of ["y0", "y1"]) {
+  const sel = document.getElementById(id);
+  for (let y = 1994; y <= thisYear; y++) sel.add(new Option(y, y));
+}
+document.getElementById("y0").value = thisYear - 15;
+document.getElementById("y1").value = thisYear;
+function setWindow(r) {
+  document.getElementById("custom").classList.toggle("on", r === "custom");
+  if (r === "real") win = { start: PLANO_REAL };
+  else if (r === "custom") {
+    let a = +document.getElementById("y0").value, b = +document.getElementById("y1").value;
+    if (a > b) [a, b] = [b, a];
+    win = { start: a === 1994 ? PLANO_REAL : `${a}-01-01`, end: `${b}-12-31` };
+  } else win = { years: +r };
+  renderAll();
+}
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  setWindow(b.dataset.r);
+}));
+["y0", "y1"].forEach(id => document.getElementById(id).addEventListener("change", () => setWindow("custom")));
+
+function clip(c) {
+  const all = c.traces.flatMap(t => t.x.map(ms));
+  if (!all.length) return c;
+  const endData = Math.max(...all);
+  let start;
+  if (win.start) start = ms(win.start);
+  else { const d = new Date(endData); d.setFullYear(d.getFullYear() - win.years); start = d.getTime(); }
+  const end = win.end ? ms(win.end) : endData;
+  const out = structuredClone(c);
+  for (const t of out.traces) {
+    if (t.type === "band" && t.x.length === 2) {
+      t.x = [iso(Math.max(ms(t.x[0]), start)), iso(Math.min(ms(t.x[1]), end))];
+      continue;
+    }
+    const keep = t.x.map((x, i) => [ms(x), i]).filter(([v]) => v >= start && v <= end).map(([, i]) => i);
+    for (const k of ["x", "y", "lo", "hi"]) if (t[k]) t[k] = keep.map(i => t[k][i]);
+  }
+  out._start = win.start || win.end ? start : null;
+  return out;
+}
+
+// ---------------------------------------------------------------- charts
+function figure(c) {
+  const slot = n => css(`--s${n}`);
+  const traces = [], labels = [];
+  const hov = HOVER_FMT[c.id] || "%{y:.2f}%";
+  for (const t of c.traces) {
+    const g = t.name, shape = t.shape || "linear";
+    if (t.type === "band") {
+      traces.push({ x: t.x, y: t.hi, mode: "lines", line: { width: 0, shape }, hoverinfo: "skip", showlegend: false, legendgroup: g });
+      traces.push({ x: t.x, y: t.lo, mode: "lines", line: { width: 0, shape }, fill: "tonexty", fillcolor: css("--band"),
+                    name: g, hoverinfo: "skip", legendgroup: g });
+    } else if (t.type === "bar") {
+      const color = t.diverging ? t.y.map(v => v >= 0 ? slot(t.slot) : css("--neg")) : slot(t.slot);
+      traces.push({ type: "bar", x: t.x, y: t.y, name: g, legendgroup: g, marker: { color },
+                    hovertemplate: `${hov}<extra>${esc(g)}</extra>` });
+      if (t.y.length) labels.push({ y: t.y.at(-1), color: slot(t.slot), g, hidden: false });
+    } else if (t.type === "markers") {
+      traces.push({ x: t.x, y: t.y, mode: "markers", name: g, legendgroup: g,
+                    marker: { size: 9, color: slot(t.slot), line: { width: 2, color: css("--surface") } },
+                    hovertemplate: `${hov}<extra>${esc(g)}</extra>` });
+    } else {
+      const color = t.neutral ? css("--neutral") : slot(t.slot);
+      traces.push({ x: t.x, y: t.y, mode: "lines", name: g, legendgroup: g, visible: t.hidden ? "legendonly" : true,
+                    line: { width: t.thin ? 1.5 : 2, color, dash: t.dash || "solid", shape },
+                    hovertemplate: `${hov}<extra>${esc(g)}</extra>` });
+      if (t.y.length && !t.neutral) labels.push({ y: t.y.at(-1), color, g, hidden: !!t.hidden });
+    }
+  }
+  const xs = c.traces.flatMap(t => t.x.map(ms));
+  const x0d = Math.min(...xs), x1 = Math.max(...xs);
+  const x0 = c._start != null ? Math.min(x0d, c._start) : x0d;
+  const shapes = [];
+  for (const r of c.refs || []) {
+    if (r.label) traces.push({ x: [iso(x0), iso(x1)], y: [r.y, r.y], mode: "lines", name: r.label, hoverinfo: "skip",
+                               line: { width: 1.5, color: css("--neutral"), dash: "dash" } });
+    else shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: r.y, y1: r.y, line: { color: css("--axis"), width: 1 } });
+  }
+  // end-of-line value labels: text traces in their series' legend group (hidden together), nudged apart
+  const span = x1 - x0, xLab = x1 + span * 0.02;
+  const ys = c.traces.flatMap(t => [...(t.y || []), ...(t.lo || []), ...(t.hi || [])]).concat((c.refs || []).map(r => r.y));
+  const gap = (Math.max(...ys) - Math.min(...ys)) * 0.085 || 1;
+  const order = labels.map((l, i) => i).sort((a, b) => labels[a].y - labels[b].y);
+  const pos = order.map(i => labels[i].y);
+  for (let it = 0; it < 20; it++) {
+    let moved = false;
+    for (let i = 1; i < pos.length; i++) if (pos[i] - pos[i - 1] < gap) {
+      const d = (gap - (pos[i] - pos[i - 1])) / 2; pos[i - 1] -= d; pos[i] += d; moved = true;
+    }
+    if (!moved) break;
+  }
+  const fmt = LABEL_FMT[c.id] || (v => fmtN(v, 2) + "%");
+  order.forEach((i, k) => {
+    const l = labels[i];
+    traces.push({ x: [iso(xLab)], y: [pos[k]], mode: "text", text: [`<b>${fmt(l.y)}</b>`], textposition: "middle right",
+                  textfont: { size: 12, color: l.color }, legendgroup: l.g, showlegend: false, hoverinfo: "skip",
+                  cliponaxis: false, visible: l.hidden ? "legendonly" : true });
+  });
+  const named = c.traces.length + (c.refs || []).filter(r => r.label).length;
+  const layout = {
+    height: 320, margin: { l: 8, r: c.id === "gdppc" ? 72 : 58, t: named > 1 ? 36 : 8, b: 8 },
+    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { family: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", size: 12, color: css("--text-2") },
+    hovermode: "x unified", hoverlabel: { bgcolor: css("--surface"), bordercolor: css("--border"), font: { color: css("--text") } },
+    showlegend: named > 1, legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 11 }, traceorder: "normal" },
+    bargap: 0.25, shapes,
+    xaxis: { type: "date", automargin: true, range: [iso(x0 - span * 0.01), iso(xLab)], showgrid: false, linecolor: css("--axis"),
+             ticks: "outside", tickcolor: css("--axis") },
+    yaxis: { gridcolor: css("--grid"), zeroline: false, tickformat: c.yfmt, automargin: true,
+             ticksuffix: c.id === "reer" || c.id === "gdppc" ? "" : "%" },
+  };
+  return { traces, layout };
+}
+
+function metaTable(m) {
+  const rows = [["Units", esc(m.units)], ["Frequency", esc(m.frequency)], ["Latest obs.", esc(m.latest)],
+    ["Source", m.sources.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("<br>")],
+    ["Transformation", esc(m.transform)]];
+  if (m.convention) rows.push(["Convention", esc(m.convention)]);
+  return `<table class="meta">${rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>`;
+}
+
+const INFO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg>`;
+const byId = Object.fromEntries(DATA.charts.map(c => [c.id, c]));
+const cards = [];
+document.querySelectorAll(".grid").forEach(g => {
+  for (const id of g.dataset.ids.split(",")) {
+    const c = byId[id]; if (!c) continue;
+    const stale = (STALE_SOURCES[id] || []).some(k => R.stale.includes(k));
+    const el = document.createElement("article");
+    el.className = "card";
+    el.innerHTML = `
+      <div class="card-head">
+        <div><h3>${esc(c.title)}${stale ? '<span class="stale">stale</span>' : ""}</h3></div>
+        <button class="info" aria-label="Units, frequency, source and method" aria-expanded="false">${INFO_SVG}</button>
+      </div>
+      <p class="sub">${esc(c.subtitle)}</p>
+      <div class="pop" role="dialog" aria-label="${esc(c.title)}: details"><h4>${esc(c.title)}</h4>${metaTable(c.meta)}${
+        stale ? '<p style="color:var(--bad);font-size:12px;margin:8px 0 0">This source could not be reached on the last run; showing the last good data.</p>' : ""}</div>
+      <div class="kpis">${c.kpis.map(k => `<div class="kpi"><div class="l">${esc(k.label)}</div><div class="v">${esc(k.value)}</div>${
+        k.date || k.note ? `<div class="d">${esc([k.date, k.note].filter(Boolean).join(" · "))}</div>` : ""}</div>`).join("")}</div>
+      <div class="chart" id="chart-${id}"></div>
+      <div class="foot"><span class="src">Source: ${esc(c.source_short)}</span><span class="last">${esc(c.foot.value)} · ${esc(c.foot.date)}</span></div>`;
+    g.appendChild(el);
+    const btn = el.querySelector(".info"), pop = el.querySelector(".pop");
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = !pop.classList.contains("on");
+      document.querySelectorAll(".pop.on").forEach(p => { p.classList.remove("on"); p.closest(".card").querySelector(".info").setAttribute("aria-expanded", "false"); });
+      pop.classList.toggle("on", open); btn.setAttribute("aria-expanded", open);
+    });
+    pop.addEventListener("click", e => e.stopPropagation());
+    cards.push(c);
+  }
+});
+document.addEventListener("click", () => document.querySelectorAll(".pop.on").forEach(p => {
+  p.classList.remove("on"); p.closest(".card").querySelector(".info").setAttribute("aria-expanded", "false"); }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.body.click(); });
+
+function renderAll() {
+  for (const c of cards) {
+    const el = document.getElementById(`chart-${c.id}`);
+    const cw = clip(c);
+    if (!cw.traces.some(t => t.type !== "band" && t.x.length)) {
+      Plotly.purge(el); el.className = "nodata"; el.textContent = "No data for this chart in the selected period.";
+      continue;
+    }
+    el.className = "chart"; el.textContent = "";
+    const { traces, layout } = figure(cw);
+    Plotly.react(el, traces, layout, { responsive: true, displayModeBar: false });
+  }
+}
+requestAnimationFrame(renderAll);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+}
+</script>
+</body>
+</html>

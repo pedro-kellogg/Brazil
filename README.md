@@ -1,7 +1,9 @@
-# Brazil Macro Monitor (Streamlit)
+# Brazil Macro Monitor
 
-A self-updating Streamlit dashboard that tracks Brazil's economy with nine charts built from primary sources:
-Banco Central do Brasil (BCB), IBGE, Tesouro Nacional, the BIS and the World Bank.
+A self-updating dashboard of Brazil's economy, built from primary sources (Banco Central do Brasil,
+IBGE, Tesouro Nacional, BIS, BLS via FRED, World Bank) and published with GitHub Pages.
+
+**Live page:** https://pedro-kellogg.github.io/Brazil/
 
 **Question it answers:** *Is Brazil's tight monetary policy bringing inflation back to target without
 derailing growth, the public finances or the currency?*
@@ -18,39 +20,62 @@ derailing growth, the public finances or the currency?*
 | 8 | Primary balance, % GDP (12m) | BCB SGS 5793 (sign flipped) | Monthly |
 | 9 | Current account, % GDP (12m) | BCB SGS 23079 | Monthly |
 
-The app opens on the last 10 years. The time-range control (top right) also offers 5 years, *Since
-beginning of Plano Real* (July 1994, each line from its first available observation) and *Custom* (pick
-any span of years with a slider). Each chart's ⓘ button shows its units, frequency, source (linked), latest observation date,
-transformation and quotation convention, and every line ends with its latest value. The sidebar shows the
-**last successful refresh** separately from each series' latest observation; the *Data checks* tab holds
-the automatic cross-checks and the latest observation of every raw series.
+Every chart shows its units under the title, its source and latest value · date under the chart, and an ⓘ
+panel with frequency, latest observation, full source links, transformation and quotation convention. The
+page opens on the last 10 years; the time-range control also offers 5 years, *Since beginning of Plano
+Real* (July 1994) and *Custom* years. The *Data checks* tab lists the automatic cross-checks and the latest
+observation of every raw series.
 
-## Deploy (same as any Streamlit app)
+## How the automatic refresh works
 
-Upload these files to the top level of a GitHub repo (plain drag and drop works, since there are no folders):
+```
+GitHub Actions (.github/workflows/refresh.yml)
+  runs twice a day (10:17 and 22:17 UTC), on "Run workflow", and when the code changes
+  ├─ python -m pytest       parser tests against real API responses
+  ├─ python refresh.py      fetch every source → data/raw/*.csv, data/state.json
+  │                         cross-checks → logs/refresh_log.csv, logs/latest_run.md
+  │                         rebuild the page → docs/index.html, docs/data.json
+  ├─ git commit + push      saves the data, log and page in this repository
+  └─ deploy to Pages        publishes docs/ at the live URL
+```
 
-| File | Needed? |
-|---|---|
-| `app.py` | yes: the whole app |
-| `requirements.txt` | yes: Python packages |
-| `snapshot.csv` | recommended: data shown until the first successful fetch |
-| `README.md`, `PROMPT.md`, `VERIFICATION.md` | for the assignment submission |
+- The page's right-hand panel shows **Last successful refresh** (only advances when *every* source
+  succeeds) separately from each chart's latest observation, plus the log of recent runs.
+- If a source is down, its last good copy is used, its chart shows a red **stale** badge, and the run is
+  marked failed in the Actions tab, but the page is still published.
+- Two cross-checks run every time: GDP per capita vs. the World Bank's own figure (within 2%) and IPCA
+  12-month inflation compounded from BCB monthly data vs. IBGE's published figure (within 0.05 pp).
+- `data/snapshot.csv` holds every series as of 28 Nov 2026; it fills in history if a download starts later.
 
-Then at [share.streamlit.io](https://share.streamlit.io): **Create app** → your repo → main file `app.py` → Deploy.
+## One-time setup (already done for this repo)
 
-To run on your own computer: `pip install -r requirements.txt` then `streamlit run app.py`.
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+2. **Actions → Refresh dashboard → Run workflow** for the first refresh.
 
-## How the refresh works
+## Run locally
 
-- **Automatic:** the app pulls every series from its source at most every **6 hours** (`REFRESH_HOURS` in
-  `app.py`). The first visit after that triggers the fetch, which takes up to a minute; everyone else sees
-  the cached result instantly.
-- **Manual:** the sidebar button **Fetch latest data now** refreshes on demand.
-- The sidebar shows **Last successful refresh** (only advances when *every* source succeeds), separately
-  from each chart's **Latest obs.** The sidebar shows the **refresh log** (one line per run), which is the
-  evidence of a successful refresh.
-- If a source is down, its last good copy is used and its chart shows a red **stale** badge. `snapshot.csv`
-  holds every series as of 28 Nov 2026, so the app always has something to show.
-- Two automatic cross-checks run on every refresh, shown in the *Data checks* tab:
-  - GDP per capita vs. the World Bank's own figure (within 2%).
-  - IPCA 12-month inflation compounded from BCB monthly data vs. IBGE's published figure (within 0.05 pp).
+```bash
+pip install -r requirements.txt
+python -m pytest -q
+python refresh.py            # fetch + rebuild docs/index.html
+python refresh.py --offline  # rebuild from cached data only
+open docs/index.html
+```
+
+## Files
+
+```
+refresh.py                     entry point: fetch → cache → checks → build page
+dashboard/sources.py           one fetcher + parser per source API
+dashboard/registry.py          the raw series, with links to check each one by hand
+dashboard/indicators.py        transformations, chart definitions, cross-checks
+dashboard/pipeline.py          cache, state and logs
+dashboard/site.py              writes docs/index.html and docs/data.json
+dashboard/template.html        page layout and charts (Plotly.js)
+tests/test_parsers.py          parser tests using real API responses
+.github/workflows/refresh.yml  schedule, commit and publish
+data/                          snapshot, latest raw data, refresh state
+logs/                          refresh log (one line per run) and latest-run report
+docs/                          the published page
+PROMPT.md · VERIFICATION.md    assignment submission material
+```
