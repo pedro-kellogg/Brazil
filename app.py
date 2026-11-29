@@ -435,15 +435,17 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             {"name": "±1 s.d.", "x": [x[0], x[-1]], "lo": [round(100 - sd, 2)] * 2,
              "hi": [round(100 + sd, 2)] * 2, "type": "band"},
             {"name": "Real exchange rate (BRL/USD)", "x": x, "y": y, "type": "line", "slot": 1},
-            {"name": "Real effective (trade-weighted)", "x": ex, "y": ey, "type": "line", "slot": 2, "thin": True},
+            {"name": "Real effective (trade-weighted)", "x": ex, "y": ey, "type": "line", "slot": 2, "thin": True,
+             "hidden": True},
         ],
         "refs": [{"y": 100, "label": "Long-run average = 100"}],
         "kpis": [
             {"label": "Real exchange rate", "value": f"{v_q:,.0f}", "date": _fmt_month(d_q)},
             {"label": "vs. long-run average", "value": f"{gap:+,.1f}%",
              "note": "real weaker than average (undervalued)" if gap > 0 else "real stronger than average (overvalued)"},
-            {"label": "Real effective", "value": f"{v_e:,.0f}", "date": _fmt_month(d_e),
-             "note": f"{v_e - 100:+,.1f}% vs. average"},
+            {"label": "Nominal BRL per USD", "value": f"{E.dropna().iloc[-1]:,.2f}",
+             "date": f"{_fmt_month(E.dropna().index[-1])} average"
+                     + (", month to date" if E.dropna().index[-1].to_period("M") == pd.Timestamp.today().to_period("M") else "")},
         ],
         "meta": {
             "units": f"Index, average {PLANO_REAL.strftime('%b %Y')}–{d_q.strftime('%b %Y')} = 100",
@@ -452,7 +454,7 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
                         ["IBGE IPCA via Banco Central do Brasil, monthly % change (SGS 433)", "https://sidra.ibge.gov.br/tabela/1737"],
                         ["US Bureau of Labor Statistics CPI-U, NSA, via St. Louis Fed FRED (CPIAUCNS)", "https://fred.stlouisfed.org/series/CPIAUCNS"],
                         ["BIS real effective exchange rate, broad, CPI-based (WS_EER, M.R.B.BR)", "https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR"]],
-            "latest": f"Real exchange rate {_fmt_month(d_q)} · Real effective {_fmt_month(d_e)}",
+            "latest": f"Real exchange rate {_fmt_month(d_q)} · Real effective {_fmt_month(d_e)} (hidden by default; click its legend entry to show)",
             "transform": "Real exchange rate = E × CPI(US) / IPCA(Brazil), where E is the monthly average of the "
                          "daily PTAX rate in BRL per USD and the IPCA index is compounded from monthly changes "
                          "(June 1994 = base). The series is divided by its own average since the launch of the "
@@ -957,7 +959,10 @@ def get_charts(cache_key: str):
 
 
 def cache_key() -> str:
-    return str(STATE.stat().st_mtime) if STATE.exists() else "none"
+    """Charts are rebuilt whenever the data (state.json) or this file (app.py) changes."""
+    data = str(STATE.stat().st_mtime) if STATE.exists() else "none"
+    code = str(Path(__file__).stat().st_mtime)
+    return f"{data}|{code}"
 
 
 # ------------------------------------------------------------------ chart rendering
@@ -983,7 +988,7 @@ def hover_fmt(cid: str) -> str:
     return {"gdppc": "%{y:$,.0f}", "reer": "%{y:,.0f}", "growth": "%{y:.1f}%"}.get(cid, "%{y:.2f}%")
 
 
-def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str]]):
+def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str, bool]]):
     """Bold, series-coloured latest values just right of the plot area, nudged apart if they collide.
 
     Each label is a text trace in its series' legend group, so hiding a series in the
@@ -1010,8 +1015,9 @@ def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str]]):
     fig.update_xaxes(range=[x0 - span * 0.01, x_lab])   # labels anchor on the right edge, text runs into the margin
     fmt = LABEL_FMT.get(c["id"], "{:.2f}%")
     for i, p in zip(order, pos):
-        y, color, group = labels[i]
+        y, color, group, hidden = labels[i]
         fig.add_trace(go.Scatter(x=[x_lab], y=[p], mode="text", text=[f"<b>{fmt.format(y)}</b>"],
+                                 visible="legendonly" if hidden else True,
                                  textposition="middle right", textfont=dict(size=12, color=color),
                                  legendgroup=group, showlegend=False, hoverinfo="skip", cliponaxis=False))
 
@@ -1031,7 +1037,7 @@ def figure(c: dict) -> go.Figure:
             fig.add_trace(go.Bar(x=t["x"], y=t["y"], name=g, marker_color=color, legendgroup=g,
                                  hovertemplate=f"{hover_fmt(c['id'])}<extra>{g}</extra>"))
             if t["y"]:
-                labels.append((t["y"][-1], COLORS[t["slot"]], g))
+                labels.append((t["y"][-1], COLORS[t["slot"]], g, False))
         elif t["type"] == "markers":
             fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="markers", name=g, legendgroup=g,
                                      marker=dict(size=9, color=COLORS[t["slot"]], line=dict(width=2, color="white")),
@@ -1039,11 +1045,12 @@ def figure(c: dict) -> go.Figure:
         else:
             color = NEUTRAL if t.get("neutral") else COLORS[t["slot"]]
             fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="lines", name=g, legendgroup=g,
+                                     visible="legendonly" if t.get("hidden") else True,
                                      line=dict(width=1.5 if t.get("thin") else 2, color=color,
                                                dash=t.get("dash", "solid"), shape=shape),
                                      hovertemplate=f"{hover_fmt(c['id'])}<extra>{g}</extra>"))
             if t["y"] and not t.get("neutral"):
-                labels.append((t["y"][-1], color, g))
+                labels.append((t["y"][-1], color, g, t.get("hidden", False)))
     xs = [x for t in c["traces"] for x in t["x"]]
     for r in c.get("refs", []):
         if r["label"]:  # labelled reference (e.g. long-run average): a dashed line named in the legend
