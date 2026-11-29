@@ -8,6 +8,11 @@ comparing with the value the dashboard pipeline produced from the same data.
 | Series | Original source (as queried) | Observation | Source value | Dashboard value | Match |
 |---|---|---|---|---|---|
 | Real effective exchange rate | BIS `WS_EER` M.R.B.BR | Oct 2026 | 118.41 | 118.4 | ✅ |
+| BRL per USD, PTAX sell (daily) | BCB SGS 1 | 27 Nov 2026 | 5.5430 | 5.5430 (Nov average so far 5.6708) | ✅ |
+| BRL per USD, first Plano Real quote | BCB SGS 1 | 1 Jul 1994 | 1.0000 | 1.0000 | ✅ |
+| US CPI-U, NSA | FRED CPIAUCNS (BLS) | Oct 2026 | 337.511 | 337.511 | ✅ |
+| US CPI-U, NSA (gap) | FRED CPIAUCNS (BLS) | Oct 2025 | missing (shutdown) | interpolated, flagged in ⓘ | ✅ |
+| IPCA, monthly (deflator base) | BCB SGS 433 | Jul 1994 | 6.84% | 6.84% | ✅ |
 | Real GDP growth, y/y | IBGE SIDRA 5932, v6561, PIB a preços de mercado | Q2 2026 | 2.0% | +2.0% | ✅ |
 | IBC-Br (s.a. index) | BCB SGS 24364 | Sep 2026 | 109.77734 | 109.8 (y/y shown: +0.9%) | ✅ |
 | Monthly GDP, US$ million | BCB SGS 4385 | Oct 2026 | 228,520 | 228,520 | ✅ |

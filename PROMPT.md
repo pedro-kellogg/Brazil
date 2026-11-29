@@ -42,12 +42,23 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
 >
 > *(Follow-up: keep it as simple as previous apps: just upload to GitHub and run in Streamlit.)*
 
+## Later refinements (summarised)
+
+- Layout: chart notes in an ⓘ button per chart; refresh status only in the sidebar; questions removed from
+  the page; time-range selector top right; data checks in their own tab; latest value labelled at the end
+  of every line (hidden with its line from the legend); Brazilian flag drawn next to the title.
+- Chart 1: add the bilateral real exchange rate as the main line, normalised so the long-run average = 100,
+  keep the real effective rate as a secondary line, start at the Plano Real (Jul 1994); format indexes as
+  #,##0 and % changes as 0.0%.
+- GDP per capita: no sources or notes in the legend (they live in the ⓘ).
+
 ## Design decisions the agent made (and why)
 
 - **Primary sources only:** BCB (SGS, Focus), IBGE (SIDRA), Tesouro Nacional, BIS, World Bank. No
   aggregators.
-- **Real exchange rate:** BIS broad real effective index (64 trading partners) rather than bilateral
-  USD/BRL, compared with its post-float average (2000–latest) ±1 standard deviation.
+- **Real exchange rate:** q = E × CPI(US) / IPCA, E = monthly average BRL per USD (PTAX), divided by its
+  Jul 1994–latest average (= 100). Quoted like the market rate: above 100 = real weaker than average. The
+  BIS real effective index is inverted to the same direction and rescaled the same way.
 - **GDP per capita in US$:** rolling 12-month BCB GDP in US$ ÷ World Bank population (IBGE's annual
   population estimates have vintage breaks after the 2022 census), validated against the World Bank's
   own annual figure. It is nominal US$, as the chart notes.

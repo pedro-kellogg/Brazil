@@ -210,14 +210,45 @@ def fetch_worldbank(indicator: str) -> pd.Series:
     r = _get(WB_URL.format(ind=indicator), params={"format": "json", "date": "2000:2030", "per_page": 200})
     return parse_worldbank(r.json())
 
+
+# --------------------------------------------------------------------------- FRED (St. Louis Fed)
+FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+
+
+def parse_fred_csv(text: str) -> pd.Series:
+    """FRED CSV: observation_date,<ID>. Missing months are '.' or blank -> NaN (kept, so gaps are visible)."""
+    df = pd.read_csv(io.StringIO(text))
+    idx = pd.PeriodIndex(pd.to_datetime(df.iloc[:, 0]), freq="M").to_timestamp(how="end").normalize()
+    return pd.Series(pd.to_numeric(df.iloc[:, 1], errors="coerce").values, index=idx).sort_index()
+
+
+def fetch_fred(series_id: str, start: str) -> pd.Series:
+    return parse_fred_csv(_get(FRED_URL, params={"id": series_id, "cosd": start}).text)
+
+
+def fetch_usdbrl_monthly(start: str = "1994-07-01") -> pd.Series:
+    """BCB SGS 1 (PTAX, BRL per USD, sell, daily) -> monthly average, indexed at month-end.
+    The current month is an average of the days published so far."""
+    d = fetch_sgs(1, start)
+    m = d.groupby(d.index.to_period("M")).mean()
+    m.index = m.index.to_timestamp(how="end").normalize()
+    return m
+
+
 # ============================================================================
 # 2. REGISTRY OF RAW SERIES
 # ============================================================================
 RAW = {
     # Exchange rate
-    "bis_reer": (lambda: fetch_bis_reer("2000-01"),
+    "bis_reer": (lambda: fetch_bis_reer("1994-01"),
                  "BIS real effective exchange rate, broad basket (64 economies), 2020=100",
                  "https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR"),
+    "usdbrl_m": (lambda: fetch_usdbrl_monthly("1994-07-01"),
+                 "BCB SGS 1: BRL per USD, PTAX sell rate, monthly average of daily quotes",
+                 "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes"),
+    "us_cpi": (lambda: fetch_fred("CPIAUCNS", "1994-06-01"),
+               "US CPI-U, all items, not seasonally adjusted (BLS, via FRED series CPIAUCNS)",
+               "https://fred.stlouisfed.org/series/CPIAUCNS"),
     # Activity
     "gdp_yoy": (lambda: fetch_sidra("t/5932/n1/all/v/6561/p/all/c11255/90707"),
                 "IBGE SIDRA 5932: real GDP, % change vs same quarter of previous year",
@@ -241,8 +272,8 @@ RAW = {
     "ipca_12m": (lambda: fetch_sidra("t/1737/n1/all/v/2265/p/all"),
                  "IBGE SIDRA 1737: IPCA, accumulated 12-month change, %",
                  "https://sidra.ibge.gov.br/tabela/1737"),
-    "ipca_m": (lambda: fetch_sgs(433, "2007-01-01"),
-               "BCB SGS 433: IPCA monthly % change (used only to cross-check IBGE's 12-month figure)",
+    "ipca_m": (lambda: fetch_sgs(433, "1994-06-01"),
+               "BCB SGS 433: IPCA monthly % change (deflator for the real exchange rate; cross-check of IBGE's 12-month figure)",
                "https://www3.bcb.gov.br/sgspub/ (series 433)"),
     "core_ms_m": (lambda: fetch_sgs(4466, "2007-01-01"),
                   "BCB SGS 4466: IPCA core, smoothed trimmed means (IPCA-MS), monthly % change",
@@ -280,7 +311,7 @@ import numpy as np
 import pandas as pd
 
 DISPLAY_START = pd.Timestamp("2010-01-01")
-REER_AVG_START = pd.Timestamp("2000-01-01")
+PLANO_REAL = pd.Timestamp("1994-07-31")  # first month of the Plano Real
 
 # CMN inflation targets (centre, tolerance band +/- pp). Since 2025 the 3% target
 # is assessed continuously (rolling 12 months) rather than per calendar year.
@@ -376,44 +407,66 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
     charts, checks = [], []
 
     # 1 ---------------------------------------------------- Real exchange rate
-    reer = raw["bis_reer"]
-    base = reer[reer.index >= REER_AVG_START]
-    avg, sd = base.mean(), base.std()
-    d_reer, v_reer = _latest(reer)
-    gap = (v_reer / avg - 1) * 100
-    x, y = _xy(reer, REER_AVG_START)
+    # Bilateral real exchange rate q = E x P_US / P_BR (E = BRL per USD, monthly average PTAX),
+    # normalised so that its average since the Plano Real (Jul 1994) = 100.
+    E = raw["usdbrl_m"]
+    cpi_us = raw["us_cpi"].copy()
+    gaps_us = [d.strftime("%b %Y") for d in cpi_us[cpi_us.isna()].index]
+    cpi_us = np.exp(np.log(cpi_us).interpolate(limit_area="inside"))   # fill isolated missing months
+    ipm = raw["ipca_m"].copy()
+    ipm.index = ipm.index.to_period("M").to_timestamp(how="end").normalize()
+    p_br = (1 + ipm[ipm.index >= PLANO_REAL] / 100).cumprod()           # IPCA index, Jun 1994 = 1
+    q = (E * cpi_us.reindex(E.index) / p_br.reindex(E.index)).dropna()
+    q = q[q.index >= PLANO_REAL]
+    rer = 100 * q / q.mean()
+    sd = rer.std()
+    reer_inv = 1 / raw["bis_reer"][raw["bis_reer"].index >= PLANO_REAL]  # invert: higher = weaker real
+    reer_n = 100 * reer_inv / reer_inv.mean()
+    d_q, v_q = _latest(rer)
+    d_e, v_e = _latest(reer_n)
+    x, y = _xy(rer, PLANO_REAL, nd=1)
+    ex, ey = _xy(reer_n, PLANO_REAL, nd=1)
+    gap = v_q - 100
     charts.append({
         "id": "reer",
-        "title": "Real effective exchange rate vs. long-run average",
+        "title": "Real exchange rate vs. long-run average",
         "question": "Is the real over- or undervalued?",
         "traces": [
-            {"name": "±1 s.d. band", "x": [x[0], x[-1]], "lo": [round(avg - sd, 2)] * 2,
-             "hi": [round(avg + sd, 2)] * 2, "type": "band"},
-            {"name": "BIS real effective exchange rate", "x": x, "y": y, "type": "line", "slot": 1},
+            {"name": "±1 s.d.", "x": [x[0], x[-1]], "lo": [round(100 - sd, 2)] * 2,
+             "hi": [round(100 + sd, 2)] * 2, "type": "band"},
+            {"name": "Real exchange rate (BRL/USD)", "x": x, "y": y, "type": "line", "slot": 1},
+            {"name": "Real effective (trade-weighted)", "x": ex, "y": ey, "type": "line", "slot": 2, "thin": True},
         ],
-        "refs": [{"y": round(avg, 2), "label": f"{REER_AVG_START.year}–{d_reer.year} average: {avg:.1f}"}],
+        "refs": [{"y": 100, "label": "Long-run average = 100"}],
         "kpis": [
-            {"label": "Latest index", "value": f"{v_reer:.1f}", "date": _fmt_month(d_reer)},
-            {"label": "vs. long-run average", "value": f"{gap:+.1f}%",
-             "note": "above average = real overvalued" if gap > 0 else "below average = real undervalued"},
+            {"label": "Real exchange rate", "value": f"{v_q:,.0f}", "date": _fmt_month(d_q)},
+            {"label": "vs. long-run average", "value": f"{gap:+,.1f}%",
+             "note": "real weaker than average (undervalued)" if gap > 0 else "real stronger than average (overvalued)"},
+            {"label": "Real effective", "value": f"{v_e:,.0f}", "date": _fmt_month(d_e),
+             "note": f"{v_e - 100:+,.1f}% vs. average"},
         ],
         "meta": {
-            "units": "Index, 2020 = 100",
-            "frequency": "Monthly (average of daily rates)",
-            "sources": [["BIS effective exchange rate indices (WS_EER, M.R.B.BR)",
-                         "https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR"]],
-            "latest": _fmt_month(d_reer),
-            "transform": f"None to the index. Long-run average and ±1 standard deviation computed over "
-                         f"Jan {REER_AVG_START.year}–latest (post-1999 floating regime). Sample starts in 2000 "
-                         f"so the average is visible in context.",
-            "convention": "Higher = real appreciation (the BRL buys more foreign goods). Note this is the "
-                          "opposite of the USD/BRL quote (BRL per USD), where higher = weaker real. "
-                          "Real effective = trade-weighted nominal rate deflated by relative consumer prices "
-                          "across 64 economies.",
+            "units": f"Index, average {PLANO_REAL.strftime('%b %Y')}–{d_q.strftime('%b %Y')} = 100",
+            "frequency": "Monthly",
+            "sources": [["Banco Central do Brasil, BRL/USD PTAX sell rate, daily (SGS 1)", "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes"],
+                        ["IBGE IPCA via Banco Central do Brasil, monthly % change (SGS 433)", "https://sidra.ibge.gov.br/tabela/1737"],
+                        ["US Bureau of Labor Statistics CPI-U, NSA, via St. Louis Fed FRED (CPIAUCNS)", "https://fred.stlouisfed.org/series/CPIAUCNS"],
+                        ["BIS real effective exchange rate, broad, CPI-based (WS_EER, M.R.B.BR)", "https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR"]],
+            "latest": f"Real exchange rate {_fmt_month(d_q)} · Real effective {_fmt_month(d_e)}",
+            "transform": "Real exchange rate = E × CPI(US) / IPCA(Brazil), where E is the monthly average of the "
+                         "daily PTAX rate in BRL per USD and the IPCA index is compounded from monthly changes "
+                         "(June 1994 = base). The series is divided by its own average since the launch of the "
+                         "Plano Real (July 1994) and multiplied by 100, so 100 = long-run average. The band is ±1 "
+                         "standard deviation. Real effective: the BIS broad index (64 trading partners) is inverted "
+                         "(1/x) to share the same direction, then rescaled the same way."
+                         + (f" US CPI missing for {', '.join(gaps_us)} (US government shutdown) is filled by "
+                            f"log-linear interpolation." if gaps_us else ""),
+            "convention": "Quoted like the market rate, in BRL per USD: above 100 = the real is weaker than its "
+                          "long-run average in real terms (undervalued); below 100 = stronger (overvalued). The "
+                          "1994–98 crawling-peg years, when the real was very strong, pull the average down.",
         },
-        "yfmt": ".0f",
+        "yfmt": ",.0f",
     })
-
     # 2 ---------------------------------------------------- Real GDP growth + IBC-Br
     gdp = raw["gdp_yoy"]
     ibc = raw["ibcbr_sa"]
@@ -465,9 +518,9 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
         "title": "GDP per capita in US dollars",
         "question": "Are Brazilians richer or poorer in hard-currency terms?",
         "traces": [
-            {"name": "GDP per capita, rolling 12 months (BCB + World Bank population)", "x": px, "y": py,
+            {"name": "Rolling 12 months", "x": px, "y": py,
              "type": "line", "slot": 1},
-            {"name": "World Bank annual figure (cross-check)", "x": wx, "y": wy, "type": "markers", "slot": 2},
+            {"name": "Calendar year", "x": wx, "y": wy, "type": "markers", "slot": 2},
         ],
         "refs": [],
         "kpis": [
@@ -485,8 +538,8 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             "transform": "Sum of the last 12 monthly GDP values in US$ (BCB converts each month at that month's "
                          "average exchange rate), divided by population. World Bank mid-year population is "
                          "interpolated to monthly (log-linear) and extended past the latest year at its last "
-                         "annual growth rate. World Bank annual GDP per capita is plotted as dots to validate the "
-                         "calculation.",
+                         "annual growth rate. Dots: World Bank annual GDP per capita for each calendar "
+                         "year, plotted to validate the calculation.",
             "convention": "Nominal US dollars: the line moves with real growth, with the BRL/USD exchange rate and "
                           "with US inflation. A drop can mean a weaker real rather than lower output.",
         },
@@ -600,7 +653,7 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
         "question": "How tight is monetary policy, and what does the market expect?",
         "traces": [
             {"name": "Selic target", "x": _xy(selic)[0], "y": _xy(selic)[1], "type": "line", "slot": 1, "shape": "hv"},
-            {"name": "≈10-year NTN-F yield", "x": _xy(tenyr)[0], "y": _xy(tenyr)[1], "type": "line", "slot": 2},
+            {"name": "10-year yield", "x": _xy(tenyr)[0], "y": _xy(tenyr)[1], "type": "line", "slot": 2},
             {"name": "Real ex-ante policy rate", "x": _xy(real)[0], "y": _xy(real)[1], "type": "line", "slot": 3},
         ],
         "refs": [{"y": 0, "label": ""}],
@@ -887,7 +940,7 @@ SOURCES_FOR_CHART = {
     "primary": ["primary_nfsp_12m"], "ca": ["current_account_12m"],
 }
 # Format of the end-of-line value labels, per chart
-LABEL_FMT = {"reer": "{:.1f}", "gdppc": "${:,.0f}", "growth": "{:+.1f}%", "unemp": "{:.1f}%",
+LABEL_FMT = {"reer": "{:,.0f}", "gdppc": "${:,.0f}", "growth": "{:+.1f}%", "unemp": "{:.1f}%",
              "debt": "{:.1f}%", "primary": "{:+.2f}%", "ca": "{:+.2f}%"}  # default: {:.2f}%
 
 # Brazilian flag drawn as inline SVG (the 🇧🇷 emoji shows as the letters "BR" on Windows)
@@ -927,18 +980,21 @@ def clip(chart: dict, years: int | None) -> dict:
 
 
 def hover_fmt(cid: str) -> str:
-    return {"gdppc": "%{y:$,.0f}", "reer": "%{y:.1f}", "growth": "%{y:.1f}%"}.get(cid, "%{y:.2f}%")
+    return {"gdppc": "%{y:$,.0f}", "reer": "%{y:,.0f}", "growth": "%{y:.1f}%"}.get(cid, "%{y:.2f}%")
 
 
-def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str]]):
-    """Bold, series-coloured value labels just right of the plot area, nudged apart if they collide."""
+def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str]]):
+    """Bold, series-coloured latest values just right of the plot area, nudged apart if they collide.
+
+    Each label is a text trace in its series' legend group, so hiding a series in the
+    legend also hides its label."""
     if not labels:
         return
     ys = [v for t in c["traces"] for k in ("y", "lo", "hi") for v in t.get(k, []) if v is not None]
     ys += [r["y"] for r in c.get("refs", [])]
     gap = (max(ys) - min(ys)) * 0.085 or 1
-    labels = sorted(labels)
-    pos = [y for y, _ in labels]
+    order = sorted(range(len(labels)), key=lambda i: labels[i][0])
+    pos = [labels[i][0] for i in order]
     for _ in range(20):                        # push overlapping labels apart, keep them centred
         moved = False
         for i in range(1, len(pos)):
@@ -947,39 +1003,47 @@ def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str]]):
                 pos[i - 1] -= d; pos[i] += d; moved = True
         if not moved:
             break
-    for (y, color), p in zip(labels, pos):
-        text = LABEL_FMT.get(c["id"], "{:.2f}%").format(y)
-        fig.add_annotation(xref="paper", x=1, xanchor="left", xshift=6, yref="y", y=p, text=f"<b>{text}</b>",
-                           showarrow=False, font=dict(size=12, color=color), align="left")
+    x0 = min(pd.Timestamp(t["x"][0]) for t in c["traces"] if t["x"])
+    x1 = max(pd.Timestamp(t["x"][-1]) for t in c["traces"] if t["x"])
+    span = x1 - x0
+    x_lab = x1 + span * 0.02                     # small gap after the last data point
+    fig.update_xaxes(range=[x0 - span * 0.01, x_lab])   # labels anchor on the right edge, text runs into the margin
+    fmt = LABEL_FMT.get(c["id"], "{:.2f}%")
+    for i, p in zip(order, pos):
+        y, color, group = labels[i]
+        fig.add_trace(go.Scatter(x=[x_lab], y=[p], mode="text", text=[f"<b>{fmt.format(y)}</b>"],
+                                 textposition="middle right", textfont=dict(size=12, color=color),
+                                 legendgroup=group, showlegend=False, hoverinfo="skip", cliponaxis=False))
 
 
 def figure(c: dict) -> go.Figure:
     fig = go.Figure()
     labels = []
     for t in c["traces"]:
-        shape = t.get("shape", "linear")
+        shape, g = t.get("shape", "linear"), t["name"]
         if t["type"] == "band":
             fig.add_trace(go.Scatter(x=t["x"], y=t["hi"], mode="lines", line=dict(width=0, shape=shape),
-                                     hoverinfo="skip", showlegend=False))
+                                     hoverinfo="skip", showlegend=False, legendgroup=g))
             fig.add_trace(go.Scatter(x=t["x"], y=t["lo"], mode="lines", line=dict(width=0, shape=shape),
-                                     fill="tonexty", fillcolor=BAND, name=t["name"], hoverinfo="skip"))
+                                     fill="tonexty", fillcolor=BAND, name=g, hoverinfo="skip", legendgroup=g))
         elif t["type"] == "bar":
             color = [COLORS[t["slot"]] if v >= 0 else NEG for v in t["y"]] if t.get("diverging") else COLORS[t["slot"]]
-            fig.add_trace(go.Bar(x=t["x"], y=t["y"], name=t["name"], marker_color=color,
-                                 hovertemplate=f"{hover_fmt(c['id'])}<extra>{t['name']}</extra>"))
+            fig.add_trace(go.Bar(x=t["x"], y=t["y"], name=g, marker_color=color, legendgroup=g,
+                                 hovertemplate=f"{hover_fmt(c['id'])}<extra>{g}</extra>"))
             if t["y"]:
-                labels.append((t["y"][-1], COLORS[t["slot"]]))
+                labels.append((t["y"][-1], COLORS[t["slot"]], g))
         elif t["type"] == "markers":
-            fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="markers", name=t["name"],
+            fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="markers", name=g, legendgroup=g,
                                      marker=dict(size=9, color=COLORS[t["slot"]], line=dict(width=2, color="white")),
-                                     hovertemplate=f"{hover_fmt(c['id'])}<extra>{t['name']}</extra>"))
+                                     hovertemplate=f"{hover_fmt(c['id'])}<extra>{g}</extra>"))
         else:
             color = NEUTRAL if t.get("neutral") else COLORS[t["slot"]]
-            fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="lines", name=t["name"],
-                                     line=dict(width=2, color=color, dash=t.get("dash", "solid"), shape=shape),
-                                     hovertemplate=f"{hover_fmt(c['id'])}<extra>{t['name']}</extra>"))
+            fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="lines", name=g, legendgroup=g,
+                                     line=dict(width=1.5 if t.get("thin") else 2, color=color,
+                                               dash=t.get("dash", "solid"), shape=shape),
+                                     hovertemplate=f"{hover_fmt(c['id'])}<extra>{g}</extra>"))
             if t["y"] and not t.get("neutral"):
-                labels.append((t["y"][-1], color))
+                labels.append((t["y"][-1], color, g))
     xs = [x for t in c["traces"] for x in t["x"]]
     for r in c.get("refs", []):
         if r["label"]:  # labelled reference (e.g. long-run average): a dashed line named in the legend
@@ -1039,6 +1103,12 @@ st.markdown("""
   table.meta tr { border:none; }
   table.meta a { color: inherit; }
   div[data-testid="stPopoverBody"] { width: min(560px, 90vw); }
+  /* ⓘ button: just the circled i, no border, background or chevron */
+  button[data-testid="stPopoverButton"] { border: none !important; background: transparent !important;
+      box-shadow: none !important; padding: 0 2px !important; min-height: 0 !important; }
+  button[data-testid="stPopoverButton"] div[aria-hidden="true"] { display: none !important; }
+  button[data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 1.3rem; opacity: .6; }
+  button[data-testid="stPopoverButton"]:hover [data-testid="stIconMaterial"] { opacity: 1; }
   div[data-testid="stMetricValue"] { font-size: 1.55rem; }
   h1.app-title { display:flex; align-items:center; gap:.35em; margin:0; padding:0; }
 </style>""", unsafe_allow_html=True)

@@ -8,7 +8,7 @@ derailing growth, the public finances or the currency?*
 
 | # | Chart | Source | Frequency |
 |---|---|---|---|
-| 1 | Real effective exchange rate vs. long-run average | BIS (broad, 64 economies) | Monthly |
+| 1 | Real exchange rate BRL/USD (E × US CPI / IPCA) vs. its average since Jul 1994 = 100, with BIS real effective rate | BCB SGS 1 & 433 · BLS CPI-U via FRED · BIS | Monthly |
 | 2 | Real GDP growth (y/y) with IBC-Br (y/y) | IBGE SIDRA 5932 · BCB SGS 24364 | Quarterly · Monthly |
 | 3 | GDP per capita in US$ | BCB SGS 4385 ÷ World Bank population; World Bank annual as cross-check | Monthly (12m rolling) |
 | 4 | Unemployment rate | IBGE PNAD Contínua (SIDRA 6381) | Monthly (rolling quarter) |
