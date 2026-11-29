@@ -1,6 +1,6 @@
-# Latest refresh: 29 Nov 2026, 22:07 UTC (19:07 Brasília)
+# Latest refresh: 29 Nov 2026, 22:14 UTC (19:14 Brasília)
 
-Status: **partial: 2 of 19 sources failed (us_cpi, ntnf)** (trigger: push)  
+Status: **partial: 1 of 19 sources failed (ntnf)** (trigger: push)  
 Last fully successful refresh: never
 
 ## Series pulled
@@ -9,7 +9,7 @@ Last fully successful refresh: never
 |---|---|---|---|---|
 | BIS real effective exchange rate, broad basket (64 economies), 2020=100 | ok | 2026-10-31 | 118.4 | https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR |
 | BCB SGS 1: BRL per USD, PTAX sell rate, monthly average of daily quotes | ok | 2026-11-30 | 5.671 | https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes |
-| US CPI-U, all items, not seasonally adjusted (BLS, via FRED series CPIAUCNS) | failed | 2026-10-31 | 337.5 | https://fred.stlouisfed.org/series/CPIAUCNS |
+| US CPI-U, all items, not seasonally adjusted (BLS; FRED CPIAUCNS, BLS API as backup) | ok | 2026-10-31 | 337.5 | https://fred.stlouisfed.org/series/CPIAUCNS |
 | IBGE SIDRA 5932: real GDP, % change vs same quarter of previous year | ok | 2026-06-30 | 2 | https://sidra.ibge.gov.br/tabela/5932 |
 | BCB SGS 24364: IBC-Br economic activity index, seasonally adjusted (2002=100) | ok | 2026-09-01 | 109.8 | https://www3.bcb.gov.br/sgspub/ (series 24364) |
 | BCB SGS 4385: monthly GDP at current prices, US$ million | ok | 2026-10-01 | 2.285e+05 | https://www3.bcb.gov.br/sgspub/ (series 4385) |

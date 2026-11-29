@@ -1,3 +1,4 @@
 run_utc,trigger,status,sources_ok,sources_failed,failed,checks_passed
 2026-11-29T22:06:24+00:00,seed snapshot (28 Nov 2026),offline rebuild,0,0,,2/2
 2026-11-29T22:07:56+00:00,push,"partial: 2 of 19 sources failed (us_cpi, ntnf)",17,2,us_cpi;ntnf,2/2
+2026-11-29T22:14:26+00:00,push,partial: 1 of 19 sources failed (ntnf),18,1,ntnf,2/2
