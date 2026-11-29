@@ -18,9 +18,10 @@ derailing growth, the public finances or the currency?*
 | 8 | Primary balance, % GDP (12m) | BCB SGS 5793 (sign flipped) | Monthly |
 | 9 | Current account, % GDP (12m) | BCB SGS 23079 | Monthly |
 
-Every chart card shows its units, frequency, source (linked), latest observation date, transformation
-and quotation convention. The header and sidebar show the **last successful refresh** separately from
-each series' latest observation.
+Each chart's ⓘ button shows its units, frequency, source (linked), latest observation date,
+transformation and quotation convention, and every line ends with its latest value. The sidebar shows the
+**last successful refresh** separately from each series' latest observation; the *Data checks* tab holds
+the automatic cross-checks and the latest observation of every raw series.
 
 ## Deploy (same as any Streamlit app)
 
@@ -43,11 +44,11 @@ To run on your own computer: `pip install -r requirements.txt` then `streamlit r
   `app.py`). The first visit after that triggers the fetch, which takes up to a minute; everyone else sees
   the cached result instantly.
 - **Manual:** the sidebar button **Fetch latest data now** refreshes on demand.
-- The header shows **Last successful refresh** (only advances when *every* source succeeds), separately
+- The sidebar shows **Last successful refresh** (only advances when *every* source succeeds), separately
   from each chart's **Latest obs.** The sidebar shows the **refresh log** (one line per run), which is the
   evidence of a successful refresh.
 - If a source is down, its last good copy is used and its chart shows a red **stale** badge. `snapshot.csv`
   holds every series as of 28 Nov 2026, so the app always has something to show.
-- Two automatic cross-checks run on every refresh, shown at the bottom of the app:
+- Two automatic cross-checks run on every refresh, shown in the *Data checks* tab:
   - GDP per capita vs. the World Bank's own figure (within 2%).
   - IPCA 12-month inflation compounded from BCB monthly data vs. IBGE's published figure (within 0.05 pp).

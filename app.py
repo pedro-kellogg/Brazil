@@ -868,10 +868,6 @@ def _write_logs(now, state, status, failed, checks, trigger):
 # ============================================================================
 # 5. STREAMLIT PAGE
 # ============================================================================
-import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
-
 
 st.set_page_config(page_title="Brazil Macro Monitor", page_icon="🇧🇷", layout="wide")
 
@@ -879,10 +875,10 @@ COLORS = {1: "#257de0", 2: "#f47230", 3: "#00a383"}
 NEG, NEUTRAL, BAND, GRID, AXIS = "#ec4647", "#9a9a96", "rgba(37,125,224,0.13)", "rgba(128,128,128,0.18)", "rgba(128,128,128,0.45)"
 
 SECTIONS = [
-    ("1 · Currency and external position: is the real over- or undervalued?", ["reer", "ca"]),
-    ("2 · Economy: improving or deteriorating?", ["growth", "unemp", "gdppc"]),
-    ("3 · Inflation and interest rates", ["inflation", "rates"]),
-    ("4 · Government: how are the public finances being run?", ["primary", "debt"]),
+    ("Currency and external position", ["reer", "ca"]),
+    ("Economy", ["growth", "unemp", "gdppc"]),
+    ("Inflation and interest rates", ["inflation", "rates"]),
+    ("Public finances", ["primary", "debt"]),
 ]
 SOURCES_FOR_CHART = {
     "reer": ["bis_reer"], "growth": ["gdp_yoy", "ibcbr_sa"], "gdppc": ["gdp_usd_monthly", "wb_pop"],
@@ -890,6 +886,15 @@ SOURCES_FOR_CHART = {
     "rates": ["selic_target", "ntnf", "focus_ipca12m"], "debt": ["gross_debt"],
     "primary": ["primary_nfsp_12m"], "ca": ["current_account_12m"],
 }
+# Format of the end-of-line value labels, per chart
+LABEL_FMT = {"reer": "{:.1f}", "gdppc": "${:,.0f}", "growth": "{:+.1f}%", "unemp": "{:.1f}%",
+             "debt": "{:.1f}%", "primary": "{:+.2f}%", "ca": "{:+.2f}%"}  # default: {:.2f}%
+
+# Brazilian flag drawn as inline SVG (the 🇧🇷 emoji shows as the letters "BR" on Windows)
+FLAG_SVG = ('<svg viewBox="0 0 20 14" style="height:0.72em;width:auto;border-radius:2px;margin-right:0.3em" aria-label="Brazilian flag">'
+            '<rect width="20" height="14" fill="#009c3b"/><polygon points="10,1.7 18.3,7 10,12.3 1.7,7" fill="#ffdf00"/>'
+            '<circle cx="10" cy="7" r="3.5" fill="#002776"/>'
+            '<path d="M6.6,6.3 Q10,5.4 13.4,7.6" stroke="#fff" stroke-width="0.55" fill="none"/></svg>')
 
 
 # ------------------------------------------------------------------ data
@@ -925,8 +930,32 @@ def hover_fmt(cid: str) -> str:
     return {"gdppc": "%{y:$,.0f}", "reer": "%{y:.1f}", "growth": "%{y:.1f}%"}.get(cid, "%{y:.2f}%")
 
 
+def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str]]):
+    """Bold, series-coloured value labels just right of the plot area, nudged apart if they collide."""
+    if not labels:
+        return
+    ys = [v for t in c["traces"] for k in ("y", "lo", "hi") for v in t.get(k, []) if v is not None]
+    ys += [r["y"] for r in c.get("refs", [])]
+    gap = (max(ys) - min(ys)) * 0.085 or 1
+    labels = sorted(labels)
+    pos = [y for y, _ in labels]
+    for _ in range(20):                        # push overlapping labels apart, keep them centred
+        moved = False
+        for i in range(1, len(pos)):
+            if pos[i] - pos[i - 1] < gap:
+                d = (gap - (pos[i] - pos[i - 1])) / 2
+                pos[i - 1] -= d; pos[i] += d; moved = True
+        if not moved:
+            break
+    for (y, color), p in zip(labels, pos):
+        text = LABEL_FMT.get(c["id"], "{:.2f}%").format(y)
+        fig.add_annotation(xref="paper", x=1, xanchor="left", xshift=6, yref="y", y=p, text=f"<b>{text}</b>",
+                           showarrow=False, font=dict(size=12, color=color), align="left")
+
+
 def figure(c: dict) -> go.Figure:
     fig = go.Figure()
+    labels = []
     for t in c["traces"]:
         shape = t.get("shape", "linear")
         if t["type"] == "band":
@@ -938,6 +967,8 @@ def figure(c: dict) -> go.Figure:
             color = [COLORS[t["slot"]] if v >= 0 else NEG for v in t["y"]] if t.get("diverging") else COLORS[t["slot"]]
             fig.add_trace(go.Bar(x=t["x"], y=t["y"], name=t["name"], marker_color=color,
                                  hovertemplate=f"{hover_fmt(c['id'])}<extra>{t['name']}</extra>"))
+            if t["y"]:
+                labels.append((t["y"][-1], COLORS[t["slot"]]))
         elif t["type"] == "markers":
             fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="markers", name=t["name"],
                                      marker=dict(size=9, color=COLORS[t["slot"]], line=dict(width=2, color="white")),
@@ -947,6 +978,8 @@ def figure(c: dict) -> go.Figure:
             fig.add_trace(go.Scatter(x=t["x"], y=t["y"], mode="lines", name=t["name"],
                                      line=dict(width=2, color=color, dash=t.get("dash", "solid"), shape=shape),
                                      hovertemplate=f"{hover_fmt(c['id'])}<extra>{t['name']}</extra>"))
+            if t["y"] and not t.get("neutral"):
+                labels.append((t["y"][-1], color))
     xs = [x for t in c["traces"] for x in t["x"]]
     for r in c.get("refs", []):
         if r["label"]:  # labelled reference (e.g. long-run average): a dashed line named in the legend
@@ -954,9 +987,10 @@ def figure(c: dict) -> go.Figure:
                                      line=dict(width=1.5, color=NEUTRAL, dash="dash"), hoverinfo="skip"))
         else:           # plain zero line
             fig.add_hline(y=r["y"], line_width=1, line_color=AXIS)
+    end_labels(fig, c, labels)
     n_named = len(c["traces"]) + sum(1 for r in c.get("refs", []) if r["label"])
     fig.update_layout(
-        height=330, margin=dict(l=8, r=8, t=36 if n_named > 1 else 8, b=8),
+        height=330, margin=dict(l=8, r=72 if c["id"] == "gdppc" else 58, t=36 if n_named > 1 else 8, b=8),
         hovermode="x unified", bargap=0.25, showlegend=n_named > 1,
         legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=11), traceorder="normal"),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
@@ -967,39 +1001,46 @@ def figure(c: dict) -> go.Figure:
     return fig
 
 
+def meta_table(m: dict) -> str:
+    src = "<br>".join(f'<a href="{u}" target="_blank">{n}</a>' for n, u in m["sources"])
+    rows = [("Units", m["units"]), ("Frequency", m["frequency"]), ("Latest obs.", m["latest"]),
+            ("Source", src), ("Transformation", m["transform"])]
+    if m.get("convention"):
+        rows.append(("Convention", m["convention"]))
+    return "<table class='meta'>" + "".join(f"<tr><th>{a}</th><td>{b}</td></tr>" for a, b in rows) + "</table>"
+
+
 def card(c: dict, years: int | None, stale: list[str]):
     with st.container(border=True):
         is_stale = any(k in stale for k in SOURCES_FOR_CHART.get(c["id"], []))
-        st.markdown(f"#### {c['title']}" + ("  :red-badge[stale: source unavailable on last run]" if is_stale else ""))
-        st.caption(c["question"])
+        title, info = st.columns([12, 1], vertical_alignment="center")
+        title.markdown(f"#### {c['title']}" + ("  :red-badge[stale]" if is_stale else ""))
+        with info.popover("", icon=":material/info:", help="Units, frequency, source and method"):
+            st.markdown(f"**{c['title']}**")
+            st.markdown(meta_table(c["meta"]), unsafe_allow_html=True)
+            if is_stale:
+                st.caption(":red[This source could not be reached on the last refresh; showing the last good data.]")
         cols = st.columns(len(c["kpis"]))
         for col, k in zip(cols, c["kpis"]):
-            col.metric(k["label"], k["value"], help=None)
+            col.metric(k["label"], k["value"])
             sub = " · ".join(x for x in (k.get("date"), k.get("note")) if x)
             if sub:
                 col.caption(sub)
         st.plotly_chart(figure(clip(c, years)), width="stretch", config={"displayModeBar": False},
                         key=f"chart-{c['id']}")
-        m = c["meta"]
-        src = "<br>".join(f'<a href="{u}" target="_blank">{n}</a>' for n, u in m["sources"])
-        rows = [("Units", m["units"]), ("Frequency", m["frequency"]), ("Latest obs.", m["latest"]),
-                ("Source", src), ("Transformation", m["transform"])]
-        if m.get("convention"):
-            rows.append(("Convention", m["convention"]))
-        st.markdown(
-            "<table class='meta'>" + "".join(f"<tr><th>{a}</th><td>{b}</td></tr>" for a, b in rows) + "</table>",
-            unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ page
 st.markdown("""
 <style>
-  table.meta { width:100%; border-collapse:collapse; font-size:12px; margin-top:4px; }
-  table.meta th { text-align:left; vertical-align:top; width:108px; font-weight:500; opacity:.65; padding:3px 8px 3px 0; border:none; }
-  table.meta td { padding:3px 0; border:none; opacity:.85; }
+  table.meta { width:100%; border-collapse:collapse; font-size:13px; }
+  table.meta th { text-align:left; vertical-align:top; width:110px; font-weight:500; opacity:.65; padding:4px 10px 4px 0; border:none; }
+  table.meta td { padding:4px 0; border:none; }
   table.meta tr { border:none; }
   table.meta a { color: inherit; }
+  div[data-testid="stPopoverBody"] { width: min(560px, 90vw); }
   div[data-testid="stMetricValue"] { font-size: 1.55rem; }
+  h1.app-title { display:flex; align-items:center; gap:.35em; margin:0; padding:0; }
 </style>""", unsafe_allow_html=True)
 
 # ---- automatic refresh: fetch every source at most once every REFRESH_HOURS.
@@ -1022,14 +1063,14 @@ state = load_state()
 LAST_OK = (fmt_time(state["last_successful_refresh"]) if state.get("last_successful_refresh")
            else "not yet: showing the bundled 28 Nov 2026 snapshot")
 
-# ---- sidebar: refresh controls and log
+# ---- sidebar: refresh status, controls and log
 with st.sidebar:
     st.header("Data refresh")
     st.markdown(f"**Last successful refresh**  \n{LAST_OK}")
     st.markdown(f"**Last attempt**  \n{fmt_time(state.get('last_attempt'))}  \n"
                 f"Status: `{state.get('last_attempt_status', 'n/a')}`")
     st.caption(f"Schedule: the app pulls fresh data from every source automatically every {REFRESH_HOURS} hours "
-               "(on the first visit after that). Each series' latest observation is shown on its chart.")
+               "(on the first visit after that). Each chart's latest observation is in its ⓘ panel.")
     if st.button("Fetch latest data now", type="primary", width="stretch"):
         box = st.status("Fetching from BCB, IBGE, Tesouro, BIS, World Bank…", expanded=True)
         new_state = run_refresh(trigger="manual (app)", log=box.write)
@@ -1042,48 +1083,40 @@ with st.sidebar:
         st.subheader("Refresh log")
         st.dataframe(pd.read_csv(log).tail(10).iloc[::-1], hide_index=True, width="stretch")
 
-# ---- header
-left, right = st.columns([3, 2], vertical_alignment="bottom")
-with left:
-    st.title("🇧🇷 Brazil Macro Monitor")
-    st.markdown("**Question:** Is Brazil's tight monetary policy bringing inflation back to target without "
-                "derailing growth, the public finances or the currency?")
+# ---- header: title left, time range right
+left, right = st.columns([3, 1], vertical_alignment="bottom")
+left.markdown(f'<h1 class="app-title">{FLAG_SVG}<span>Brazil Macro Monitor</span></h1>', unsafe_allow_html=True)
 with right:
-    with st.container(border=True):
-        a, b = st.columns(2)
-        a.markdown(f"<small>Last successful refresh</small><br><b>{LAST_OK}</b>",
-                   unsafe_allow_html=True)
-        b.markdown(f"<small>Status of last run</small><br><b>{state.get('last_attempt_status', 'n/a')}</b>",
-                   unsafe_allow_html=True)
+    rng = st.radio("Time range", ["5Y", "10Y", "All"], index=2, horizontal=True)
+years = {"5Y": 5, "10Y": 10, "All": None}[rng]
 
 charts, checks = get_charts(cache_key())
 by_id = {c["id"]: c for c in charts}
 stale = state.get("stale", [])
 
-rng = st.radio("Time range", ["5Y", "10Y", "All"], index=2, horizontal=True)
-years = {"5Y": 5, "10Y": 10, "All": None}[rng]
+tab_dash, tab_checks = st.tabs(["Dashboard", "Data checks"])
 
-for title, ids in SECTIONS:
-    st.subheader(title)
-    for i in range(0, len(ids), 2):
-        cols = st.columns(2)
-        for col, cid in zip(cols, ids[i:i + 2]):
-            with col:
-                card(by_id[cid], years, stale)
+with tab_dash:
+    for title, ids in SECTIONS:
+        st.subheader(title)
+        for i in range(0, len(ids), 2):
+            cols = st.columns(2)
+            for col, cid in zip(cols, ids[i:i + 2]):
+                with col:
+                    card(by_id[cid], years, stale)
+    st.caption("Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), "
+               "BIS, World Bank. Educational project, not investment advice.")
 
-st.subheader("Data checks run on every refresh")
-st.dataframe(
-    pd.DataFrame([{"Check": c["check"], "Our figure": c["ours"], "Reference": c["reference"],
-                   "Difference": c["diff"], "Result": "✓ Pass" if c["pass"] else "✗ Fail"} for c in checks]),
-    hide_index=True, width="stretch")
-
-with st.expander("Latest observation of every raw series"):
+with tab_checks:
+    st.subheader("Automatic cross-checks (run on every refresh)")
+    st.dataframe(
+        pd.DataFrame([{"Check": c["check"], "Our figure": c["ours"], "Reference": c["reference"],
+                       "Difference": c["diff"], "Result": "✓ Pass" if c["pass"] else "✗ Fail"} for c in checks]),
+        hide_index=True, width="stretch")
+    st.subheader("Latest observation of every raw series")
     series = state.get("series", {})
     if series:
         st.dataframe(pd.DataFrame([{"Series": v["description"], "Status": v["status"],
                                     "Latest obs.": v["latest_date"], "Value": v["latest_value"],
                                     "Fetched": v.get("fetched_at", ""), "Check against": v["check_url"]}
                                    for v in series.values()]), hide_index=True, width="stretch")
-
-st.caption("Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), "
-           "BIS, World Bank. Educational project, not investment advice.")
