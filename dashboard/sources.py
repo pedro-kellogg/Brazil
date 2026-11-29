@@ -56,13 +56,19 @@ def fetch_sgs(code: int, start: str = "2000-01-01") -> pd.Series:
     s = start_d
     while s <= end_d:
         e = min(date(s.year + 9, 12, 31), end_d)
-        r = _get(SGS_URL.format(code=code), params={
-            "formato": "json",
-            "dataInicial": s.strftime("%d/%m/%Y"),
-            "dataFinal": e.strftime("%d/%m/%Y"),
-        }, empty_404=True)
-        if r is not None:                 # None = no observations in this window
-            parts.append(parse_sgs(r.json()))
+        params = {"formato": "json", "dataInicial": s.strftime("%d/%m/%Y"), "dataFinal": e.strftime("%d/%m/%Y")}
+        for attempt in range(3):
+            r = _get(SGS_URL.format(code=code), params=params, empty_404=True)
+            if r is None:                 # None = no observations in this window
+                break
+            try:                          # under load the API sometimes answers with a non-JSON page
+                parts.append(parse_sgs(r.json()))
+                break
+            except ValueError:
+                if attempt == 2:
+                    raise RuntimeError(f"SGS {code}: invalid response for {params['dataInicial']}–"
+                                       f"{params['dataFinal']} after 3 attempts")
+                time.sleep(5 * (attempt + 1))
         s = date(e.year + 1, 1, 1)
     parts = [x for x in parts if len(x)]
     if not parts:

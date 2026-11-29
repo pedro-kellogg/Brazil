@@ -91,3 +91,17 @@ def test_ntnf_fallback(monkeypatch):
     hist = pd.DataFrame({"date": [pd.Timestamp("2026-11-26")], "maturity": [pd.Timestamp("2037-01-01")], "rate": [14.1]})
     out = S.fetch_tesouro_ntnf(lambda: hist)
     assert list(out["rate"]) == [14.1, 14.28]
+
+
+def test_sgs_retries_non_json(monkeypatch):
+    calls = {"n": 0}
+    class R:
+        def json(self):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise ValueError("Expecting value")
+            return [{"data": "03/11/2026", "valor": "5.50"}]
+    monkeypatch.setattr(S, "_get", lambda *a, **k: R())
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    out = S.fetch_sgs(1, "2026-11-01")
+    assert calls["n"] == 2 and out.iloc[-1] == 5.50
