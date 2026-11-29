@@ -29,6 +29,11 @@ comparing with the value the dashboard pipeline produced from the same data.
 | Gross government debt | BCB SGS 13762 | Sep 2026 | 82.95% of GDP | 83.0% | ✅ |
 | Primary balance (NFSP, +=deficit) | BCB SGS 5793 | Sep 2026 | 0.52 | −0.52% (sign flipped) | ✅ |
 | Current account, 12m | BCB SGS 23079 | Oct 2026 | −2.34% of GDP | −2.34% | ✅ |
+| IPCA 12m, first full post-Real window | IBGE SIDRA 1737 | Jun 1995 | 33.03% | 33.03% (first point of the line) | ✅ |
+| Real GDP y/y, first observation | IBGE SIDRA 5932 | Q1 1996 | −0.6% | −0.6% | ✅ |
+| Selic target, early history | BCB SGS 432 | 31 Mar 1999 | 42.00% | 42.00% | ✅ |
+| NTN-F Jan-2017 buy rate (≈10y then) | Tesouro Transparente CSV | 31 Jan 2007 | 12.71% | 12.71% | ✅ |
+| Current account, first 12-month value | BCB SGS 23079 | Dec 1995 | −2.43% of GDP | −2.43% (earlier zero placeholders dropped) | ✅ |
 
 Independent mirrors also agree: BCB SGS 13522 (IPCA 12m) = 4.63 and BCB SGS 24369 (unemployment) = 5.1,
 matching the IBGE figures above.

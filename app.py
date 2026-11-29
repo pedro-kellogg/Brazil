@@ -178,7 +178,7 @@ TESOURO_URL = ("https://www.tesourotransparente.gov.br/ckan/dataset/"
 NTNF = "Tesouro Prefixado com Juros Semestrais"  # NTN-F, nominal fixed-rate bond
 
 
-def parse_tesouro_csv(text: str, start: str = "2009-01-01") -> pd.DataFrame:
+def parse_tesouro_csv(text: str, start: str = "1994-01-01") -> pd.DataFrame:
     df = pd.read_csv(io.StringIO(text), sep=";", decimal=",")
     df = df[df["Tipo Titulo"] == NTNF]
     out = pd.DataFrame({
@@ -207,7 +207,7 @@ def parse_worldbank(payload: list) -> pd.Series:
 
 
 def fetch_worldbank(indicator: str) -> pd.Series:
-    r = _get(WB_URL.format(ind=indicator), params={"format": "json", "date": "2000:2030", "per_page": 200})
+    r = _get(WB_URL.format(ind=indicator), params={"format": "json", "date": "1990:2030", "per_page": 200})
     return parse_worldbank(r.json())
 
 
@@ -253,10 +253,10 @@ RAW = {
     "gdp_yoy": (lambda: fetch_sidra("t/5932/n1/all/v/6561/p/all/c11255/90707"),
                 "IBGE SIDRA 5932: real GDP, % change vs same quarter of previous year",
                 "https://sidra.ibge.gov.br/tabela/5932"),
-    "ibcbr_sa": (lambda: fetch_sgs(24364, "2007-01-01"),
+    "ibcbr_sa": (lambda: fetch_sgs(24364, "1994-01-01"),
                  "BCB SGS 24364: IBC-Br economic activity index, seasonally adjusted (2002=100)",
                  "https://www3.bcb.gov.br/sgspub/ (series 24364)"),
-    "gdp_usd_monthly": (lambda: fetch_sgs(4385, "2007-01-01"),
+    "gdp_usd_monthly": (lambda: fetch_sgs(4385, "1993-01-01"),
                         "BCB SGS 4385: monthly GDP at current prices, US$ million",
                         "https://www3.bcb.gov.br/sgspub/ (series 4385)"),
     "wb_pop": (lambda: fetch_worldbank("SP.POP.TOTL"),
@@ -275,31 +275,31 @@ RAW = {
     "ipca_m": (lambda: fetch_sgs(433, "1994-06-01"),
                "BCB SGS 433: IPCA monthly % change (deflator for the real exchange rate; cross-check of IBGE's 12-month figure)",
                "https://www3.bcb.gov.br/sgspub/ (series 433)"),
-    "core_ms_m": (lambda: fetch_sgs(4466, "2007-01-01"),
+    "core_ms_m": (lambda: fetch_sgs(4466, "1994-01-01"),
                   "BCB SGS 4466: IPCA core, smoothed trimmed means (IPCA-MS), monthly % change",
                   "https://www3.bcb.gov.br/sgspub/ (series 4466)"),
-    "core_ex0_m": (lambda: fetch_sgs(11427, "2007-01-01"),
+    "core_ex0_m": (lambda: fetch_sgs(11427, "1994-01-01"),
                    "BCB SGS 11427: IPCA core by exclusion, ex regulated prices and food at home (IPCA-EX0), monthly % change",
                    "https://www3.bcb.gov.br/sgspub/ (series 11427)"),
     # Rates
-    "selic_target": (lambda: fetch_sgs(432, "2007-01-01"),
+    "selic_target": (lambda: fetch_sgs(432, "1994-01-01"),
                      "BCB SGS 432: Selic target rate set by Copom, % p.a. (daily)",
                      "https://www.bcb.gov.br/controleinflacao/historicotaxasjuros"),
-    "focus_ipca12m": (lambda: fetch_focus_ipca12m("2009-01-01"),
+    "focus_ipca12m": (lambda: fetch_focus_ipca12m("2001-01-01"),
                       "BCB Focus survey: median expected IPCA inflation over the next 12 months, % (smoothed)",
                       "https://www.bcb.gov.br/publicacoes/focus"),
     "ntnf": (fetch_tesouro_ntnf,
              "Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily",
              "https://www.tesourodireto.com.br/titulos/precos-e-taxas.htm"),
     # Fiscal
-    "gross_debt": (lambda: fetch_sgs(13762, "2007-01-01"),
+    "gross_debt": (lambda: fetch_sgs(13762, "1994-01-01"),
                    "BCB SGS 13762: general government gross debt (DBGG), % of GDP",
                    "https://www.bcb.gov.br/estatisticas/estatisticasfiscais"),
-    "primary_nfsp_12m": (lambda: fetch_sgs(5793, "2007-01-01"),
+    "primary_nfsp_12m": (lambda: fetch_sgs(5793, "1994-01-01"),
                          "BCB SGS 5793: consolidated public sector primary borrowing requirement (NFSP), 12-month, % of GDP (positive = deficit)",
                          "https://www.bcb.gov.br/estatisticas/estatisticasfiscais"),
     # External
-    "current_account_12m": (lambda: fetch_sgs(23079, "2007-01-01"),
+    "current_account_12m": (lambda: fetch_sgs(23079, "1994-01-01"),
                             "BCB SGS 23079: current account, 12-month sum, % of GDP",
                             "https://www.bcb.gov.br/estatisticas/estatisticassetorexterno"),
 }
@@ -310,17 +310,21 @@ RAW = {
 import numpy as np
 import pandas as pd
 
-DISPLAY_START = pd.Timestamp("2010-01-01")
-PLANO_REAL = pd.Timestamp("1994-07-31")  # first month of the Plano Real
+PLANO_REAL = pd.Timestamp("1994-07-31")    # first month of the Plano Real
+DISPLAY_START = PLANO_REAL                 # every chart starts here (or at its first observation)
+FIRST_FULL_12M = pd.Timestamp("1995-06-30")  # first 12-month window entirely inside the Plano Real
 
 # CMN inflation targets (centre, tolerance band +/- pp). Since 2025 the 3% target
 # is assessed continuously (rolling 12 months) rather than per calendar year.
 INFLATION_TARGETS = {
-    **{y: (4.5, 2.0) for y in range(2009, 2017)},
+    1999: (8.0, 2.0), 2000: (6.0, 2.0), 2001: (4.0, 2.0), 2002: (3.5, 2.0),
+    2003: (4.0, 2.5), 2004: (5.5, 2.5), 2005: (4.5, 2.5),
+    **{y: (4.5, 2.0) for y in range(2006, 2017)},
     2017: (4.5, 1.5), 2018: (4.5, 1.5), 2019: (4.25, 1.5), 2020: (4.0, 1.5),
     2021: (3.75, 1.5), 2022: (3.5, 1.5), 2023: (3.25, 1.5), 2024: (3.0, 1.5),
 }
 CONTINUOUS_TARGET = (3.0, 1.5)  # 2025 onwards
+TARGETING_START = pd.Timestamp("1999-06-30")  # inflation-targeting regime adopted in June 1999
 
 
 # ----------------------------------------------------------------- helpers
@@ -591,7 +595,9 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
     ex012 = compound_12m(raw["core_ex0_m"])
     ms12.index = ms12.index.to_period("M").to_timestamp(how="end").normalize()
     ex012.index = ex012.index.to_period("M").to_timestamp(how="end").normalize()
-    band_idx = pd.date_range(DISPLAY_START, ipca.index[-1], freq="ME")
+    # 12-month rates only from Jun 1995: earlier windows include pre-Real hyperinflation months
+    ipca, ms12, ex012 = (x[x.index >= FIRST_FULL_12M] for x in (ipca, ms12, ex012))
+    band_idx = pd.date_range(TARGETING_START, ipca.index[-1], freq="ME")
     c, lo, hi = target_band(band_idx)
     d_p, v_p = _latest(ipca)
     d_c, v_c = _latest(ms12)
@@ -624,8 +630,10 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             "latest": _fmt_month(d_p),
             "transform": "Headline: 12-month accumulated change published by IBGE. Cores: BCB publishes monthly % "
                          "changes; 12-month rates are compounded here as Π(1 + m/100) − 1 over the last 12 months. "
-                         "Target band: CMN annual targets through 2024 (±2.0 pp until 2016, ±1.5 pp after); "
-                         "continuous 3.0% ± 1.5 pp target from 2025.",
+                         "Lines start in June 1995, the first 12-month window entirely after the Plano Real (earlier "
+                         "windows include the hyperinflation months, with 12-month rates above 1,000%). Target band: "
+                         "inflation targeting began in June 1999; CMN annual targets through 2024 (final adjusted "
+                         "values for 2003–04), continuous 3.0% ± 1.5 pp target from 2025.",
             "convention": "",
         },
         "yfmt": ".0f",
@@ -642,6 +650,8 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
     selic = month_end(selic_d)
     focus = month_end(raw["focus_ipca12m"])
     tenyr_daily = ten_year_yield(raw["ntnf"])
+    # before ~2007 the longest NTN-F was far shorter than 10 years: show only proper ~10y points
+    tenyr_daily = tenyr_daily[(tenyr_daily["method"] == "interpolated") | (tenyr_daily["max_yrs"] >= 8)]
     tenyr = month_end(tenyr_daily["yield"])
     real = ((1 + selic / 100) / (1 + focus.reindex(selic.index) / 100) - 1) * 100
     d_s, v_s = _latest(selic_d)
@@ -674,7 +684,8 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             "transform": "10-year yield: Brazil has no official constant-maturity series, so the yield is "
                          "interpolated linearly at exactly 10 years between the two NTN-F bonds (nominal, "
                          "semi-annual coupon) that bracket it, using Tesouro Direto morning buy rates. Where no "
-                         f"bond exceeds 10 years, the longest bond is used (currently: {method_now}). "
+                         f"bond exceeds 10 years, the longest bond is used if it has at least 8 years left (currently: {method_now}); "
+                         "the line starts when such a bond first exists (Tesouro Direto data begin in Dec 2004). "
                          "Real ex-ante policy rate = (1 + Selic) / (1 + median Focus expectation for IPCA "
                          "over the next 12 months) − 1.",
             "convention": "Rates are annualised (252 business-day convention in Brazil).",
@@ -740,6 +751,7 @@ def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
 
     # 9 ---------------------------------------------------- Current account
     ca = raw["current_account_12m"]
+    ca = ca[ca.ne(0).cummax()]          # BCB pads the months before the first 12-month sum with zeros
     d_a, v_a = _latest(ca)
     charts.append({
         "id": "ca",
@@ -788,19 +800,30 @@ def save_raw(key: str, obj) -> None:
         obj.rename("value").to_csv(RAW_DIR / f"{key}.csv", index_label="date", date_format="%Y-%m-%d")
 
 
+def _snapshot_rows(key: str) -> pd.DataFrame | None:
+    if not SNAPSHOT.exists():
+        return None
+    snap = pd.read_csv(SNAPSHOT)
+    df = snap[snap["series"] == key].drop(columns="series")
+    if df.empty:
+        return None
+    if key == "ntnf":
+        return df.rename(columns={"value": "rate"})[["date", "maturity", "rate"]]
+    return df[["date", "value"]]
+
+
 def load_raw(key: str):
+    """Latest downloaded copy (data/raw), with any older history from the bundled snapshot
+    prepended, so a cache saved under a later start date never truncates the charts."""
     p = RAW_DIR / f"{key}.csv"
+    snap = _snapshot_rows(key)
     if p.exists():
         df = pd.read_csv(p)
-    elif SNAPSHOT.exists():  # fall back to the bundled snapshot
-        snap = pd.read_csv(SNAPSHOT)
-        df = snap[snap["series"] == key].drop(columns="series")
-        if df.empty:
-            return None
-        if key == "ntnf":
-            df = df.rename(columns={"value": "rate"})[["date", "maturity", "rate"]]
-        else:
-            df = df[["date", "value"]]
+        if snap is not None and len(df):
+            older = snap[pd.to_datetime(snap["date"]) < pd.to_datetime(df["date"]).min()]
+            df = pd.concat([older, df], ignore_index=True)
+    elif snap is not None:
+        df = snap
     else:
         return None
     if key == "ntnf":
@@ -988,7 +1011,7 @@ def hover_fmt(cid: str) -> str:
     return {"gdppc": "%{y:$,.0f}", "reer": "%{y:,.0f}", "growth": "%{y:.1f}%"}.get(cid, "%{y:.2f}%")
 
 
-def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str, bool]]):
+def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str, bool]], x_start=None):
     """Bold, series-coloured latest values just right of the plot area, nudged apart if they collide.
 
     Each label is a text trace in its series' legend group, so hiding a series in the
@@ -1009,6 +1032,8 @@ def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str, bool
         if not moved:
             break
     x0 = min(pd.Timestamp(t["x"][0]) for t in c["traces"] if t["x"])
+    if x_start is not None:            # align every chart on the same start date
+        x0 = min(x0, pd.Timestamp(x_start))
     x1 = max(pd.Timestamp(t["x"][-1]) for t in c["traces"] if t["x"])
     span = x1 - x0
     x_lab = x1 + span * 0.02                     # small gap after the last data point
@@ -1022,7 +1047,7 @@ def end_labels(fig: go.Figure, c: dict, labels: list[tuple[float, str, str, bool
                                  legendgroup=group, showlegend=False, hoverinfo="skip", cliponaxis=False))
 
 
-def figure(c: dict) -> go.Figure:
+def figure(c: dict, x_start=None) -> go.Figure:
     fig = go.Figure()
     labels = []
     for t in c["traces"]:
@@ -1058,7 +1083,7 @@ def figure(c: dict) -> go.Figure:
                                      line=dict(width=1.5, color=NEUTRAL, dash="dash"), hoverinfo="skip"))
         else:           # plain zero line
             fig.add_hline(y=r["y"], line_width=1, line_color=AXIS)
-    end_labels(fig, c, labels)
+    end_labels(fig, c, labels, x_start)
     n_named = len(c["traces"]) + sum(1 for r in c.get("refs", []) if r["label"])
     fig.update_layout(
         height=330, margin=dict(l=8, r=72 if c["id"] == "gdppc" else 58, t=36 if n_named > 1 else 8, b=8),
@@ -1097,7 +1122,7 @@ def card(c: dict, years: int | None, stale: list[str]):
             sub = " · ".join(x for x in (k.get("date"), k.get("note")) if x)
             if sub:
                 col.caption(sub)
-        st.plotly_chart(figure(clip(c, years)), width="stretch", config={"displayModeBar": False},
+        st.plotly_chart(figure(clip(c, years), None if years else PLANO_REAL), width="stretch", config={"displayModeBar": False},
                         key=f"chart-{c['id']}")
 
 
@@ -1128,14 +1153,14 @@ REFRESH_HOURS = 6
 
 @st.cache_data(ttl=REFRESH_HOURS * 3600,
                show_spinner="Fetching the latest data from BCB, IBGE, Tesouro, BIS and World Bank (up to a minute)…")
-def auto_refresh() -> str:
+def auto_refresh(code_version: str) -> str:
     try:
         return run_refresh(trigger="automatic (app)", log=lambda m: None)["last_attempt_status"]
     except Exception as e:  # never block the app: fall back to the cached data
         return f"failed: {e}"
 
 
-auto_refresh()
+auto_refresh(str(Path(__file__).stat().st_mtime))   # new app.py => fresh download
 state = load_state()
 LAST_OK = (fmt_time(state["last_successful_refresh"]) if state.get("last_successful_refresh")
            else "not yet: showing the bundled 28 Nov 2026 snapshot")
@@ -1164,8 +1189,8 @@ with st.sidebar:
 left, right = st.columns([3, 1], vertical_alignment="bottom")
 left.markdown(f'<h1 class="app-title">{FLAG_SVG}<span>Brazil Macro Monitor</span></h1>', unsafe_allow_html=True)
 with right:
-    rng = st.radio("Time range", ["5Y", "10Y", "All"], index=2, horizontal=True)
-years = {"5Y": 5, "10Y": 10, "All": None}[rng]
+    rng = st.radio("Time range", ["5Y", "10Y", "Since beginning of Plano Real"], index=2, horizontal=True)
+years = {"5Y": 5, "10Y": 10}.get(rng)
 
 charts, checks = get_charts(cache_key())
 by_id = {c["id"]: c for c in charts}

@@ -18,7 +18,8 @@ derailing growth, the public finances or the currency?*
 | 8 | Primary balance, % GDP (12m) | BCB SGS 5793 (sign flipped) | Monthly |
 | 9 | Current account, % GDP (12m) | BCB SGS 23079 | Monthly |
 
-Each chart's ⓘ button shows its units, frequency, source (linked), latest observation date,
+Charts start at the Plano Real (July 1994), each line from its first available observation; 5Y and
+10Y views are one click away. Each chart's ⓘ button shows its units, frequency, source (linked), latest observation date,
 transformation and quotation convention, and every line ends with its latest value. The sidebar shows the
 **last successful refresh** separately from each series' latest observation; the *Data checks* tab holds
 the automatic cross-checks and the latest observation of every raw series.

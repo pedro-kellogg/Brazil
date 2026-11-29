@@ -51,6 +51,8 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
   keep the real effective rate as a secondary line, start at the Plano Real (Jul 1994); format indexes as
   #,##0 and % changes as 0.0%.
 - GDP per capita: no sources or notes in the legend (they live in the ⓘ).
+- Time range: "All" renamed "Since beginning of Plano Real"; every chart starts in July 1994, each line
+  from its first available observation.
 
 ## Design decisions the agent made (and why)
 
