@@ -43,11 +43,15 @@ HEADERS = {"User-Agent": "brazil-macro-dashboard/1.0 (educational project)"}
 TIMEOUT = 60
 
 
-def _get(url: str, *, params=None, headers=None, retries: int = 3) -> requests.Response:
+def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bool = False):
+    """GET with retries. With empty_404=True a 404 returns None (BCB SGS answers 404
+    'Value(s) not found' for a date window before a series begins)."""
     last = None
     for attempt in range(retries):
         try:
             r = requests.get(url, params=params, headers={**HEADERS, **(headers or {})}, timeout=TIMEOUT)
+            if empty_404 and r.status_code == 404:
+                return None
             r.raise_for_status()
             return r
         except requests.RequestException as e:  # retry transient errors
@@ -83,9 +87,13 @@ def fetch_sgs(code: int, start: str = "2000-01-01") -> pd.Series:
             "formato": "json",
             "dataInicial": s.strftime("%d/%m/%Y"),
             "dataFinal": e.strftime("%d/%m/%Y"),
-        })
-        parts.append(parse_sgs(r.json()))
+        }, empty_404=True)
+        if r is not None:                 # None = no observations in this window
+            parts.append(parse_sgs(r.json()))
         s = date(e.year + 1, 1, 1)
+    parts = [x for x in parts if len(x)]
+    if not parts:
+        raise RuntimeError(f"SGS {code}: no observations since {start}")
     out = pd.concat(parts).sort_index()
     out = out[~out.index.duplicated(keep="last")]
     # Some SGS series (e.g. 432, Selic target) carry the current value forward
@@ -407,8 +415,21 @@ def target_band(index: pd.DatetimeIndex):
 
 
 # ----------------------------------------------------------------- charts
+MONTHLY_KEYS = ("bis_reer", "ibcbr_sa", "gdp_usd_monthly", "unemployment", "ipca_12m", "ipca_m", "core_ms_m",
+                "core_ex0_m", "gross_debt", "primary_nfsp_12m", "current_account_12m", "usdbrl_m", "us_cpi")
+
+
+def _monthly_to_month_end(s: pd.Series) -> pd.Series:
+    """BCB SGS dates monthly values on the 1st, IBGE/BIS/FRED parsers on the last day of the month.
+    Put every monthly series on month-end dates so '12 months earlier' lookups line up."""
+    out = s.copy()
+    out.index = out.index.to_period("M").to_timestamp(how="end").normalize()
+    return out.groupby(level=0).last().sort_index()
+
+
 def build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
     charts, checks = [], []
+    raw = {k: (_monthly_to_month_end(v) if k in MONTHLY_KEYS else v) for k, v in raw.items()}
 
     # 1 ---------------------------------------------------- Real exchange rate
     # Bilateral real exchange rate q = E x P_US / P_BR (E = BRL per USD, monthly average PTAX),
@@ -989,18 +1010,22 @@ def cache_key() -> str:
 
 
 # ------------------------------------------------------------------ chart rendering
-def clip(chart: dict, years: int | None) -> dict:
-    """Restrict every trace to the last `years` years (None = full sample)."""
-    if not years:
-        return chart
+def clip(chart: dict, win: dict) -> dict:
+    """Restrict every trace to the selected window.
+    win = {"years": n} for the last n years of each chart, or {"start": ts, "end": ts|None}."""
     c = copy.deepcopy(chart)
-    end = max(pd.Timestamp(x) for t in c["traces"] for x in t["x"])
-    start = end - pd.DateOffset(years=years)
+    all_x = [pd.Timestamp(x) for t in c["traces"] for x in t["x"]]
+    if not all_x:
+        return c
+    end_data = max(all_x)
+    start = win.get("start") or (end_data - pd.DateOffset(years=win["years"]))
+    end = win.get("end") or end_data
     for t in c["traces"]:
         if t["type"] == "band" and len(t["x"]) == 2:  # flat band across the whole chart
-            t["x"][0] = max(pd.Timestamp(t["x"][0]), start).strftime("%Y-%m-%d")
+            t["x"] = [max(pd.Timestamp(t["x"][0]), start).strftime("%Y-%m-%d"),
+                      min(pd.Timestamp(t["x"][1]), end).strftime("%Y-%m-%d")]
             continue
-        keep = [i for i, x in enumerate(t["x"]) if pd.Timestamp(x) >= start]
+        keep = [i for i, x in enumerate(t["x"]) if start <= pd.Timestamp(x) <= end]
         for k in ("x", "y", "lo", "hi"):
             if k in t:
                 t[k] = [t[k][i] for i in keep]
@@ -1106,7 +1131,7 @@ def meta_table(m: dict) -> str:
     return "<table class='meta'>" + "".join(f"<tr><th>{a}</th><td>{b}</td></tr>" for a, b in rows) + "</table>"
 
 
-def card(c: dict, years: int | None, stale: list[str]):
+def card(c: dict, win: dict, stale: list[str]):
     with st.container(border=True):
         is_stale = any(k in stale for k in SOURCES_FOR_CHART.get(c["id"], []))
         title, info = st.columns([12, 1], vertical_alignment="center")
@@ -1122,7 +1147,11 @@ def card(c: dict, years: int | None, stale: list[str]):
             sub = " · ".join(x for x in (k.get("date"), k.get("note")) if x)
             if sub:
                 col.caption(sub)
-        st.plotly_chart(figure(clip(c, years), None if years else PLANO_REAL), width="stretch", config={"displayModeBar": False},
+        cw = clip(c, win)
+        if not any(t["x"] for t in cw["traces"] if t["type"] != "band"):
+            st.info("No data for this chart in the selected period.")
+            return
+        st.plotly_chart(figure(cw, win.get("start")), width="stretch", config={"displayModeBar": False},
                         key=f"chart-{c['id']}")
 
 
@@ -1186,11 +1215,20 @@ with st.sidebar:
         st.dataframe(pd.read_csv(log).tail(10).iloc[::-1], hide_index=True, width="stretch")
 
 # ---- header: title left, time range right
-left, right = st.columns([3, 1], vertical_alignment="bottom")
+left, right = st.columns([5, 3], vertical_alignment="bottom")
 left.markdown(f'<h1 class="app-title">{FLAG_SVG}<span>Brazil Macro Monitor</span></h1>', unsafe_allow_html=True)
 with right:
-    rng = st.radio("Time range", ["5Y", "10Y", "Since beginning of Plano Real"], index=2, horizontal=True)
-years = {"5Y": 5, "10Y": 10}.get(rng)
+    rng = st.radio("Time range", ["5Y", "10Y", "Since beginning of Plano Real", "Custom"],
+                   index=1, horizontal=True)
+    if rng == "Custom":
+        this_year = pd.Timestamp.today().year
+        y0, y1 = st.slider("Years", 1994, this_year, (this_year - 15, this_year))
+        win = {"start": max(pd.Timestamp(f"{y0}-01-01"), PLANO_REAL - pd.offsets.MonthBegin(1)),
+               "end": pd.Timestamp(f"{y1}-12-31")}
+    elif rng == "Since beginning of Plano Real":
+        win = {"start": PLANO_REAL - pd.offsets.MonthBegin(1)}     # 1 Jul 1994
+    else:
+        win = {"years": {"5Y": 5, "10Y": 10}[rng]}
 
 charts, checks = get_charts(cache_key())
 by_id = {c["id"]: c for c in charts}
@@ -1205,7 +1243,7 @@ with tab_dash:
             cols = st.columns(2)
             for col, cid in zip(cols, ids[i:i + 2]):
                 with col:
-                    card(by_id[cid], years, stale)
+                    card(by_id[cid], win, stale)
     st.caption("Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), "
                "BIS, World Bank. Educational project, not investment advice.")
 

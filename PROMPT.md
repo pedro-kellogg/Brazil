@@ -53,6 +53,8 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
 - GDP per capita: no sources or notes in the legend (they live in the ⓘ).
 - Time range: "All" renamed "Since beginning of Plano Real"; every chart starts in July 1994, each line
   from its first available observation.
+- Time range opens on 10Y; a Custom option adds a year-range slider. Fixed: empty early BCB date windows
+  no longer mark a series stale; monthly dates aligned so "12 months earlier" figures always resolve.
 
 ## Design decisions the agent made (and why)
 
