@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .sources import (fetch_bis_reer, fetch_focus_ipca12m, fetch_fred, fetch_sgs, fetch_sidra,
-                      fetch_tesouro_ntnf, fetch_usdbrl_monthly, fetch_worldbank)
+                      fetch_tesouro_ntnf, fetch_us_cpi, fetch_usdbrl_monthly, fetch_worldbank)
 
 RAW = {
     # Exchange rate
@@ -12,8 +12,8 @@ RAW = {
     "usdbrl_m": (lambda: fetch_usdbrl_monthly("1994-07-01"),
                  "BCB SGS 1: BRL per USD, PTAX sell rate, monthly average of daily quotes",
                  "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes"),
-    "us_cpi": (lambda: fetch_fred("CPIAUCNS", "1994-06-01"),
-               "US CPI-U, all items, not seasonally adjusted (BLS, via FRED series CPIAUCNS)",
+    "us_cpi": (lambda: fetch_us_cpi("1994-06-01"),
+               "US CPI-U, all items, not seasonally adjusted (BLS; FRED CPIAUCNS, BLS API as backup)",
                "https://fred.stlouisfed.org/series/CPIAUCNS"),
     # Activity
     "gdp_yoy": (lambda: fetch_sidra("t/5932/n1/all/v/6561/p/all/c11255/90707"),

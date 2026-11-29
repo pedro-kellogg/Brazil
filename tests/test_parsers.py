@@ -56,6 +56,14 @@ def test_worldbank():
     assert len(s) == 1 and s.index[0] == pd.Timestamp("2025-12-31")
 
 
+def test_bls():
+    s = S.parse_bls({"status": "REQUEST_SUCCEEDED", "Results": {"series": [{"seriesID": "CUUR0000SA0", "data": [
+        {"year": "2026", "period": "M13", "value": "330.0"},
+        {"year": "2026", "period": "M10", "value": "337.511"},
+        {"year": "2026", "period": "M09", "value": "336.94"}]}]}})
+    assert list(s.index) == [pd.Timestamp("2026-09-30"), pd.Timestamp("2026-10-31")] and s.iloc[-1] == 337.511
+
+
 def test_compound_12m():
     s = pd.Series([1.0] * 12, index=pd.date_range("2025-01-31", periods=12, freq="ME"))
     assert round(compound_12m(s).iloc[-1], 4) == round((1.01 ** 12 - 1) * 100, 4)

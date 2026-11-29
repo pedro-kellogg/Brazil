@@ -13,16 +13,16 @@ import requests
 import pandas as pd
 
 HEADERS = {"User-Agent": "brazil-macro-dashboard/1.0 (educational project)"}
-TIMEOUT = 60
+TIMEOUT = (20, 90)          # (connect, read) seconds
 
 
-def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bool = False):
+def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bool = False, timeout=None):
     """GET with retries. With empty_404=True a 404 returns None (BCB SGS answers 404
     'Value(s) not found' for a date window before a series begins)."""
     last = None
     for attempt in range(retries):
         try:
-            r = requests.get(url, params=params, headers={**HEADERS, **(headers or {})}, timeout=TIMEOUT)
+            r = requests.get(url, params=params, headers={**HEADERS, **(headers or {})}, timeout=timeout or TIMEOUT)
             if empty_404 and r.status_code == 404:
                 return None
             r.raise_for_status()
@@ -30,7 +30,7 @@ def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bo
         except requests.RequestException as e:  # retry transient errors
             last = e
             if attempt < retries - 1:
-                time.sleep(1 + attempt)
+                time.sleep(3 * (attempt + 1))
     raise RuntimeError(f"GET failed after {retries} attempts: {url} ({last})")
 
 
@@ -172,7 +172,8 @@ def parse_tesouro_csv(text: str, start: str = "1994-01-01") -> pd.DataFrame:
 
 
 def fetch_tesouro_ntnf() -> pd.DataFrame:
-    r = _get(TESOURO_URL)
+    # ~15 MB file: allow a long read and more attempts (the server sometimes resets the connection)
+    r = _get(TESOURO_URL, timeout=(20, 300), retries=4)
     r.encoding = "latin-1" if r.encoding is None else r.encoding
     return parse_tesouro_csv(r.text)
 
@@ -204,7 +205,44 @@ def parse_fred_csv(text: str) -> pd.Series:
 
 
 def fetch_fred(series_id: str, start: str) -> pd.Series:
-    return parse_fred_csv(_get(FRED_URL, params={"id": series_id, "cosd": start}).text)
+    return parse_fred_csv(_get(FRED_URL, params={"id": series_id, "cosd": start}, retries=2).text)
+
+
+# --------------------------------------------------------------------------- BLS (US CPI, original publisher)
+BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/{series}"
+
+
+def parse_bls(payload: dict) -> pd.Series:
+    """BLS public API v1 JSON -> monthly Series (periods M01..M12; M13 = annual average is skipped)."""
+    if payload.get("status") != "REQUEST_SUCCEEDED":
+        raise RuntimeError(f"BLS: {payload.get('status')} {payload.get('message')}")
+    rows = payload["Results"]["series"][0]["data"]
+    pts = {pd.Period(f"{r['year']}-{r['period'][1:]}", freq="M").to_timestamp(how="end").normalize(): float(r["value"])
+           for r in rows if r["period"].startswith("M") and r["period"] != "M13" and r["value"] not in ("-", "")}
+    return pd.Series(pts).sort_index()
+
+
+def fetch_bls(series: str, start_year: int) -> pd.Series:
+    """The keyless v1 API returns at most 10 years per request."""
+    parts, y = [], start_year
+    while y <= date.today().year:
+        r = _get(BLS_URL.format(series=series), params={"startyear": y, "endyear": min(y + 9, date.today().year)})
+        parts.append(parse_bls(r.json()))
+        y += 10
+    out = pd.concat(parts).sort_index()
+    return out[~out.index.duplicated(keep="last")]
+
+
+def fetch_us_cpi(start: str = "1994-06-01") -> pd.Series:
+    """US CPI-U, all items, NSA: FRED (CPIAUCNS) first, the BLS API (CUUR0000SA0) as backup."""
+    try:
+        return fetch_fred("CPIAUCNS", start)
+    except Exception as fred_err:
+        try:
+            s = fetch_bls("CUUR0000SA0", pd.Timestamp(start).year)
+            return s[s.index >= pd.Timestamp(start)]
+        except Exception as bls_err:
+            raise RuntimeError(f"FRED: {fred_err} | BLS: {bls_err}") from bls_err
 
 
 def fetch_usdbrl_monthly(start: str = "1994-07-01") -> pd.Series:
