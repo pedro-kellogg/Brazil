@@ -4,6 +4,11 @@ from __future__ import annotations
 from .sources import (fetch_bis_reer, fetch_focus_ipca12m, fetch_fred, fetch_sgs, fetch_sidra,
                       fetch_tesouro_ntnf, fetch_us_cpi, fetch_usdbrl_monthly, fetch_worldbank)
 
+def _saved_ntnf():
+    from .pipeline import load_raw   # imported here to avoid a circular import
+    return load_raw("ntnf")
+
+
 RAW = {
     # Exchange rate
     "bis_reer": (lambda: fetch_bis_reer("1994-01"),
@@ -54,9 +59,10 @@ RAW = {
     "focus_ipca12m": (lambda: fetch_focus_ipca12m("2001-01-01"),
                       "BCB Focus survey: median expected IPCA inflation over the next 12 months, % (smoothed)",
                       "https://www.bcb.gov.br/publicacoes/focus"),
-    "ntnf": (fetch_tesouro_ntnf,
-             "Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily",
-             "https://www.tesourodireto.com.br/titulos/precos-e-taxas.htm"),
+    "ntnf": (lambda: fetch_tesouro_ntnf(_saved_ntnf),
+             "Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily "
+             "(history file; official price feed for the latest day if the file is unavailable)",
+             "https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos"),
     # Fiscal
     "gross_debt": (lambda: fetch_sgs(13762, "1994-01-01"),
                    "BCB SGS 13762: general government gross debt (DBGG), % of GDP",

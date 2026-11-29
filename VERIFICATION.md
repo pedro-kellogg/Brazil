@@ -58,5 +58,5 @@ The refresh runs on GitHub Actions twice a day (10:17 and 22:17 UTC). Evidence t
   `ok <series>` for every source and the latest-observation table;
 - `logs/refresh_log.csv`, which gains one line per run, e.g.
   `2026-11-30T10:18:05+00:00,schedule,ok,19,0,,2/2`; and
-- a screenshot of the live page's right-hand panel (**Last successful refresh** and the refresh log) next
-  to a chart's latest value · date line.
+- a screenshot of the live page's *Data refresh* tab (status and refresh log), and of the **Last successful
+  refresh** line under the question next to a chart's latest value · date line.

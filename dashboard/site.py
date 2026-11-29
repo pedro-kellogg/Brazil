@@ -15,7 +15,7 @@ REPO_URL = "https://github.com/pedro-kellogg/Brazil"
 SCHEDULE = "Twice a day, 10:17 and 22:17 UTC (07:17 and 19:17 Brasília), by GitHub Actions"
 
 
-def _log_rows(n: int = 10) -> list[dict]:
+def _log_rows(n: int = 60) -> list[dict]:
     p = LOGS / "refresh_log.csv"
     if not p.exists():
         return []

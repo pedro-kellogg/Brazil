@@ -29,9 +29,7 @@
   html, body { overflow-x: clip; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px;
-          max-width: 1480px; margin: 0 auto; padding: 28px 24px 48px; }
-  @media (max-width: 1100px) { .page { grid-template-columns: 1fr; } }
+  .page { max-width: 1320px; margin: 0 auto; padding: 28px 24px 48px; }
   @media (max-width: 600px) { .page { padding: 20px 14px 40px; } .card { padding: 14px 12px 10px; } }
 
   /* header */
@@ -102,19 +100,15 @@
   .tbl a { color: inherit; }
   .pass { color: var(--ok); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
 
-  /* right-hand refresh panel */
-  aside { align-self: start; position: sticky; top: 20px; display: flex; flex-direction: column; gap: 14px; }
-  @media (max-width: 1100px) { aside { position: static; } }
-  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-size: 13px; }
-  .box h3 { margin: 0 0 10px; font-size: 16px; }
-  .box dl { margin: 0; display: grid; gap: 8px; }
-  .box dt { color: var(--text-3); font-size: 12px; }
-  .box dd { margin: 0; }
-  .box .ok { color: var(--ok); font-weight: 600; } .box .bad { color: var(--bad); font-weight: 600; }
-  .box a { color: var(--s1); }
-  .log { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .log td { padding: 4px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
-  .log td + td { padding-left: 8px; }
+  /* data refresh tab */
+  .refreshline { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
+  .refreshline button { font: inherit; background: none; border: none; padding: 0; color: var(--s1); cursor: pointer; text-decoration: underline; }
+  .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .stat .l { font-size: 12px; color: var(--text-3); }
+  .stat .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .stat a { color: var(--s1); font-weight: 500; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
   footer { margin-top: 24px; color: var(--text-3); font-size: 12px; }
   :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
 </style>
@@ -127,6 +121,7 @@
       <h1><svg viewBox="0 0 20 14" aria-label="Brazilian flag"><rect width="20" height="14" fill="#009c3b"/><polygon points="10,1.7 18.3,7 10,12.3 1.7,7" fill="#ffdf00"/><circle cx="10" cy="7" r="3.5" fill="#002776"/><path d="M6.6,6.3 Q10,5.4 13.4,7.6" stroke="#fff" stroke-width="0.55" fill="none"/></svg><span>Brazil Macro Monitor</span></h1>
       <p class="question"><strong>Question:</strong> Is Brazil's tight monetary policy bringing inflation back to target
         without derailing growth, the public finances or the currency?</p>
+      <p class="refreshline" id="refreshline"></p>
     </div>
     <div class="range">
       <span class="lbl">Time range</span>
@@ -146,6 +141,7 @@
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="dash">Dashboard</button>
     <button role="tab" aria-selected="false" data-tab="checks">Data checks</button>
+    <button role="tab" aria-selected="false" data-tab="refresh">Data refresh</button>
   </div>
 
   <div class="panel" id="dash">
@@ -162,14 +158,17 @@
     <div class="tbl" id="series-tbl"></div>
   </div>
 
+  <div class="panel" id="refresh" hidden>
+    <h2>Data refresh</h2>
+    <div class="status-grid" id="refresh-status"></div>
+    <h2>Refresh log</h2>
+    <div class="tbl" id="refresh-log"></div>
+  </div>
+
   <footer>Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), BIS,
     BLS via FRED, World Bank. Educational project, not investment advice.</footer>
 </main>
 
-<aside>
-  <div class="box" id="refresh"></div>
-  <div class="box" id="runlog"></div>
-</aside>
 </div>
 
 <script>
@@ -190,20 +189,23 @@ const sign = (v, d) => (v > 0 ? "+" : "") + fmtN(v, d);
 const ms = s => new Date(s).getTime();
 const iso = t => new Date(t).toISOString().slice(0, 10);
 
-// ---------------------------------------------------------------- refresh panel (right-hand side)
+// ---------------------------------------------------------------- data refresh (header line + tab)
 const R = DATA.refresh;
 const okRun = R.status === "ok";
-document.getElementById("refresh").innerHTML = `
-  <h3>Data refresh</h3>
-  <dl>
-    <div><dt>Last successful refresh</dt><dd><strong>${esc(R.last_success)}</strong></dd></div>
-    <div><dt>Last run</dt><dd>${esc(R.last_attempt)}<br><span class="${okRun ? "ok" : "bad"}">${esc(R.status)}</span></dd></div>
-    <div><dt>Schedule</dt><dd>${esc(R.schedule)}</dd></div>
-    <div><dd><a href="${esc(R.runs_url)}" target="_blank" rel="noopener">See every run on GitHub Actions ↗</a></dd></div>
-  </dl>`;
-document.getElementById("runlog").innerHTML = `<h3>Refresh log</h3>` + (R.log.length
-  ? `<table class="log">${R.log.map(r => `<tr><td>${esc(r.run_utc.replace("T", " ").slice(0, 16))} UTC<br><span style="color:var(--text-3)">${esc(r.trigger)}</span></td><td class="${r.status === "ok" ? "pass" : r.status.startsWith("partial") ? "fail" : ""}">${esc(r.status.startsWith("partial") ? "partial" : r.status)}<br><span style="color:var(--text-3);font-weight:400">${esc(r.sources_ok)} ok · checks ${esc(r.checks_passed)}</span></td></tr>`).join("")}</table>`
-  : `<p style="color:var(--text-3);margin:0">No runs yet.</p>`);
+document.getElementById("refreshline").innerHTML = `Last successful refresh: <strong>${esc(R.last_success)}</strong> ·
+  updates twice a day · <button type="button" data-goto="refresh">refresh details</button>`;
+document.getElementById("refresh-status").innerHTML = [
+  ["Last successful refresh", `<span>${esc(R.last_success)}</span>`],
+  ["Last run", `${esc(R.last_attempt)}<br><span class="${okRun ? "ok" : "bad"}">${esc(R.status)}</span>`],
+  ["Schedule", esc(R.schedule)],
+  ["Run history", `<a href="${esc(R.runs_url)}" target="_blank" rel="noopener">Every run on GitHub Actions ↗</a>`],
+].map(([l, v]) => `<div class="stat"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+document.getElementById("refresh-log").innerHTML = R.log.length ? `<table><thead><tr><th>Run (UTC)</th><th>Trigger</th><th>Status</th>
+  <th>Sources OK</th><th>Failed</th><th>Checks passed</th></tr></thead><tbody>${R.log.map(r => `<tr>
+  <td class="nw">${esc(r.run_utc.replace("T", " ").slice(0, 16))}</td><td>${esc(r.trigger)}</td>
+  <td class="${r.status === "ok" ? "pass" : r.status.startsWith("partial") ? "fail" : ""}">${esc(r.status)}</td>
+  <td class="num">${esc(r.sources_ok)}</td><td>${esc((r.failed || "").replaceAll(";", ", ") || "–")}</td>
+  <td class="num">${esc(r.checks_passed)}</td></tr>`).join("")}</tbody></table>` : `<p style="padding:12px">No runs yet.</p>`;
 
 // ---------------------------------------------------------------- data checks tab
 const table = (rows, cols, num = []) => `<table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
@@ -215,11 +217,13 @@ document.getElementById("series-tbl").innerHTML = table(DATA.series.map(s => ({ 
   "Value": typeof s.Value === "number" ? s.Value.toLocaleString("en-US", { maximumFractionDigits: 4 }) : s.Value })),
   ["Series", "Status", "Latest obs.", "Value", "Fetched", "Check against"], ["Value"]);
 
-document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
-  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== b.dataset.tab);
-  if (b.dataset.tab === "dash") renderAll();
-}));
+function showTab(name) {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== name);
+  if (name === "dash") renderAll();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.goto)));
 
 // ---------------------------------------------------------------- time window
 let win = { years: 10 };

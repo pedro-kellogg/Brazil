@@ -171,11 +171,45 @@ def parse_tesouro_csv(text: str, start: str = "1994-01-01") -> pd.DataFrame:
     return out.sort_values(["date", "maturity"]).reset_index(drop=True)
 
 
-def fetch_tesouro_ntnf() -> pd.DataFrame:
-    # ~15 MB file: allow a long read and more attempts (the server sometimes resets the connection)
-    r = _get(TESOURO_URL, timeout=(20, 300), retries=4)
+def fetch_tesouro_ntnf_history() -> pd.DataFrame:
+    """Full daily history (Tesouro Transparente CSV, ~15 MB)."""
+    r = _get(TESOURO_URL, timeout=(20, 180), retries=2)
     r.encoding = "latin-1" if r.encoding is None else r.encoding
     return parse_tesouro_csv(r.text)
+
+
+# Official Tesouro Direto price feed: the rates shown on tesourodireto.com.br today (latest session only)
+TD_PRICES_URL = "https://www.tesourodireto.com.br/o/rentabilidade/investir"
+
+
+def parse_td_prices(payload: dict) -> pd.DataFrame:
+    """NTN-F rows (Tesouro Prefixado com Juros Semestrais) from the price feed: buy ("investir") rate."""
+    rows = []
+    for b in payload.get("TesouroLegado", []):
+        if not b.get("treasuryBondName", "").startswith(NTNF):
+            continue
+        rate = float(b["investmentProfitabilityIndexerName"].replace("%", "").replace(",", ".").strip())
+        rows.append({"date": pd.Timestamp(b["lastMarketPricingDate"][:10]),
+                     "maturity": pd.Timestamp(b["maturityDate"][:10]), "rate": rate})
+    if not rows:
+        raise RuntimeError("Tesouro Direto price feed: no NTN-F bonds found")
+    return pd.DataFrame(rows)
+
+
+def fetch_tesouro_ntnf(history_loader=None) -> pd.DataFrame:
+    """NTN-F rates: the full history file if it downloads; otherwise the saved history plus
+    today's rates from the official Tesouro Direto price feed."""
+    try:
+        return fetch_tesouro_ntnf_history()
+    except Exception as hist_err:
+        try:
+            latest = parse_td_prices(_get(TD_PRICES_URL, retries=2).json())
+        except Exception as feed_err:
+            raise RuntimeError(f"history file: {hist_err} | price feed: {feed_err}") from feed_err
+        hist = history_loader() if history_loader else None
+        out = latest if hist is None else pd.concat([hist, latest], ignore_index=True)
+        out = out.drop_duplicates(subset=["date", "maturity"], keep="last")
+        return out.sort_values(["date", "maturity"]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- World Bank

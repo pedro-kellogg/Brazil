@@ -26,6 +26,10 @@ page opens on the last 10 years; the time-range control also offers 5 years, *Si
 Real* (July 1994) and *Custom* years. The *Data checks* tab lists the automatic cross-checks and the latest
 observation of every raw series.
 
+**10-year yield source:** the full Tesouro Direto history file is tried first. If GitHub's servers can't
+download it, the run keeps the saved history and adds the latest rates from Tesouro Direto's official
+price feed (the rates shown on tesourodireto.com.br).
+
 ## How the automatic refresh works
 
 ```
@@ -39,8 +43,9 @@ GitHub Actions (.github/workflows/refresh.yml)
   └─ deploy to Pages        publishes docs/ at the live URL
 ```
 
-- The page's right-hand panel shows **Last successful refresh** (only advances when *every* source
-  succeeds) separately from each chart's latest observation, plus the log of recent runs.
+- A line under the question shows **Last successful refresh** (only advances when *every* source
+  succeeds), separately from each chart's latest observation. The *Data refresh* tab has the full status
+  and the log of recent runs.
 - If a source is down, its last good copy is used, its chart shows a red **stale** badge, and the run is
   marked failed in the Actions tab, but the page is still published.
 - Two cross-checks run every time: GDP per capita vs. the World Bank's own figure (within 2%) and IPCA

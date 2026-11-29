@@ -67,3 +67,27 @@ def test_bls():
 def test_compound_12m():
     s = pd.Series([1.0] * 12, index=pd.date_range("2025-01-31", periods=12, freq="ME"))
     assert round(compound_12m(s).iloc[-1], 4) == round((1.01 ** 12 - 1) * 100, 4)
+
+
+TD_SAMPLE = {"TesouroLegado": [
+    {"treasuryBondName": "Tesouro Selic 2031", "investmentProfitabilityIndexerName": "SELIC + 0,1131%",
+     "maturityDate": "2031-03-01T00:00", "lastMarketPricingDate": "2026-11-27T18:00:03.987"},
+    {"treasuryBondName": "Tesouro Prefixado com Juros Semestrais 2037", "investmentProfitabilityIndexerName": "14,28%",
+     "maturityDate": "2037-01-01T00:00", "lastMarketPricingDate": "2026-11-27T18:00:03.987"}], "Tesouro24x7": []}
+
+
+def test_td_price_feed():
+    df = S.parse_td_prices(TD_SAMPLE)
+    assert len(df) == 1 and df["rate"].iloc[0] == 14.28 and df["date"].iloc[0] == pd.Timestamp("2026-11-27")
+
+
+def test_ntnf_fallback(monkeypatch):
+    def boom():
+        raise RuntimeError("connection reset")
+    class R:
+        def json(self): return TD_SAMPLE
+    monkeypatch.setattr(S, "fetch_tesouro_ntnf_history", boom)
+    monkeypatch.setattr(S, "_get", lambda *a, **k: R())
+    hist = pd.DataFrame({"date": [pd.Timestamp("2026-11-26")], "maturity": [pd.Timestamp("2037-01-01")], "rate": [14.1]})
+    out = S.fetch_tesouro_ntnf(lambda: hist)
+    assert list(out["rate"]) == [14.1, 14.28]
