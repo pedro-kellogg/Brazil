@@ -1,0 +1,2 @@
+run_utc,trigger,status,sources_ok,sources_failed,failed,checks_passed
+2026-11-28T22:52:17+00:00,seed snapshot (28 Nov 2026),offline rebuild,0,0,,2/2

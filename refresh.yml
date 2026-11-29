@@ -1,0 +1,43 @@
+name: Refresh dashboard
+
+on:
+  schedule:
+    - cron: "0 10 * * *"     # every day at 10:00 UTC (07:00 Brasília), after BCB/IBGE morning releases
+  workflow_dispatch:          # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Test parsers
+        run: python -m pytest -q
+
+      - name: Fetch data from all sources
+        id: refresh
+        run: python refresh.py --trigger "${{ github.event_name }}"
+
+      - name: Commit refreshed data and log (Streamlit Cloud redeploys on push)
+        if: always()
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data logs
+          git commit -m "Data refresh $(date -u +'%Y-%m-%d %H:%M UTC')" || echo "Nothing to commit"
+          git push

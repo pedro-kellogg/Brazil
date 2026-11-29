@@ -1,0 +1,195 @@
+"""Fetchers and parsers for the primary sources used by the dashboard.
+
+Every fetcher returns a pandas Series (or DataFrame for Tesouro) with a
+DatetimeIndex. Parsers are separate from the HTTP calls so they can be
+unit-tested against saved responses.
+
+Sources
+-------
+BCB SGS      Banco Central do Brasil, Sistema Gerenciador de Series Temporais
+BCB Focus    Banco Central do Brasil, Focus market survey (Olinda OData API)
+IBGE SIDRA   Instituto Brasileiro de Geografia e Estatistica
+BIS          Bank for International Settlements, effective exchange rates
+Tesouro      Tesouro Nacional, Tesouro Direto bond rates (Tesouro Transparente)
+World Bank   World Development Indicators API
+"""
+from __future__ import annotations
+
+import io
+import time
+from urllib.parse import quote
+from datetime import date
+
+import pandas as pd
+import requests
+
+HEADERS = {"User-Agent": "brazil-macro-dashboard/1.0 (educational project)"}
+TIMEOUT = 60
+
+
+def _get(url: str, *, params=None, headers=None, retries: int = 3) -> requests.Response:
+    last = None
+    for attempt in range(retries):
+        try:
+            r = requests.get(url, params=params, headers={**HEADERS, **(headers or {})}, timeout=TIMEOUT)
+            r.raise_for_status()
+            return r
+        except requests.RequestException as e:  # retry transient errors
+            last = e
+            if attempt < retries - 1:
+                time.sleep(1 + attempt)
+    raise RuntimeError(f"GET failed after {retries} attempts: {url} ({last})")
+
+
+# --------------------------------------------------------------------------- BCB SGS
+SGS_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
+
+
+def parse_sgs(payload: list[dict]) -> pd.Series:
+    """[{"data": "dd/mm/yyyy", "valor": "1.23"}, ...] -> Series."""
+    if not payload:
+        return pd.Series(dtype=float)
+    df = pd.DataFrame(payload)
+    idx = pd.to_datetime(df["data"], format="%d/%m/%Y")
+    return pd.Series(pd.to_numeric(df["valor"], errors="coerce").values, index=idx).dropna().sort_index()
+
+
+def fetch_sgs(code: int, start: str = "2000-01-01") -> pd.Series:
+    """Fetch a full SGS series. Since March 2025 the API requires a date window
+    of at most 10 years per request, so we query in 10-year chunks."""
+    start_d = pd.Timestamp(start).date()
+    end_d = date.today()
+    parts = []
+    s = start_d
+    while s <= end_d:
+        e = min(date(s.year + 9, 12, 31), end_d)
+        r = _get(SGS_URL.format(code=code), params={
+            "formato": "json",
+            "dataInicial": s.strftime("%d/%m/%Y"),
+            "dataFinal": e.strftime("%d/%m/%Y"),
+        })
+        parts.append(parse_sgs(r.json()))
+        s = date(e.year + 1, 1, 1)
+    out = pd.concat(parts).sort_index()
+    out = out[~out.index.duplicated(keep="last")]
+    # Some SGS series (e.g. 432, Selic target) carry the current value forward
+    # to future dates; drop anything after today.
+    return out[out.index <= pd.Timestamp(end_d)]
+
+
+# --------------------------------------------------------------------------- BCB Focus
+FOCUS_URL = ("https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/"
+             "ExpectativasMercadoInflacao12Meses")
+
+
+def parse_focus(payload: dict) -> pd.Series:
+    rows = payload.get("value", [])
+    if not rows:
+        return pd.Series(dtype=float)
+    df = pd.DataFrame(rows)
+    return pd.Series(df["Mediana"].astype(float).values, index=pd.to_datetime(df["Data"])).sort_index()
+
+
+def fetch_focus_ipca12m(start: str = "2009-01-01") -> pd.Series:
+    """Median market expectation for IPCA inflation over the next 12 months
+    (smoothed series, all respondents: Suavizada='S', baseCalculo=0)."""
+    flt = (f"Indicador eq 'IPCA' and Suavizada eq 'S' and baseCalculo eq 0 "
+           f"and Data ge '{start}'")
+    # Olinda rejects '+' for spaces (what requests' params= would send), so
+    # build the query string by hand with %20.
+    q = "&".join(f"{k}={quote(str(v), safe=',')}" for k, v in {
+        "$format": "json", "$select": "Data,Mediana", "$filter": flt,
+        "$orderby": "Data", "$top": 100000}.items())
+    r = _get(f"{FOCUS_URL}?{q}")
+    return parse_focus(r.json())
+
+
+# --------------------------------------------------------------------------- IBGE SIDRA
+SIDRA_URL = "https://apisidra.ibge.gov.br/values/{path}"
+_PERIOD_NAMES = {"Mês", "Trimestre", "Trimestre Móvel", "Ano"}
+
+
+def _sidra_period_to_ts(code: str, kind: str) -> pd.Timestamp:
+    if kind == "Ano":
+        return pd.Timestamp(f"{code}-12-31")
+    if kind == "Trimestre":  # YYYYQQ, e.g. 202602 = 2nd quarter 2026
+        y, q = int(code[:4]), int(code[4:])
+        return pd.Period(year=y, quarter=q, freq="Q").to_timestamp(how="end").normalize()
+    # Monthly, and moving quarters labelled by their last month (YYYYMM)
+    return pd.Period(f"{code[:4]}-{code[4:]}", freq="M").to_timestamp(how="end").normalize()
+
+
+def parse_sidra(payload: list[dict]) -> pd.Series:
+    header, rows = payload[0], payload[1:]
+    pcol = next(k for k in header if k.endswith("C") and k[:-1] + "N" in header
+                and header[k[:-1] + "N"] in _PERIOD_NAMES)
+    kind = header[pcol[:-1] + "N"]
+    vals, idx = [], []
+    for row in rows:
+        try:
+            v = float(row["V"])
+        except (TypeError, ValueError):  # '...' or '-' = not available
+            continue
+        idx.append(_sidra_period_to_ts(row[pcol], kind))
+        vals.append(v)
+    return pd.Series(vals, index=pd.DatetimeIndex(idx)).sort_index()
+
+
+def fetch_sidra(path: str) -> pd.Series:
+    return parse_sidra(_get(SIDRA_URL.format(path=path)).json())
+
+
+# --------------------------------------------------------------------------- BIS
+BIS_URL = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.R.B.BR"
+
+
+def parse_bis_csv(text: str) -> pd.Series:
+    df = pd.read_csv(io.StringIO(text))
+    idx = pd.PeriodIndex(df["TIME_PERIOD"], freq="M").to_timestamp(how="end").normalize()
+    return pd.Series(pd.to_numeric(df["OBS_VALUE"], errors="coerce").values, index=idx).dropna().sort_index()
+
+
+def fetch_bis_reer(start: str = "2000-01") -> pd.Series:
+    r = _get(BIS_URL, params={"startPeriod": start},
+             headers={"Accept": "application/vnd.sdmx.data+csv;version=1.0.0"})
+    return parse_bis_csv(r.text)
+
+
+# --------------------------------------------------------------------------- Tesouro Direto
+TESOURO_URL = ("https://www.tesourotransparente.gov.br/ckan/dataset/"
+               "df56aa42-484a-4a59-8184-7676580c81e3/resource/"
+               "796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv")
+NTNF = "Tesouro Prefixado com Juros Semestrais"  # NTN-F, nominal fixed-rate bond
+
+
+def parse_tesouro_csv(text: str, start: str = "2009-01-01") -> pd.DataFrame:
+    df = pd.read_csv(io.StringIO(text), sep=";", decimal=",")
+    df = df[df["Tipo Titulo"] == NTNF]
+    out = pd.DataFrame({
+        "date": pd.to_datetime(df["Data Base"], format="%d/%m/%Y"),
+        "maturity": pd.to_datetime(df["Data Vencimento"], format="%d/%m/%Y"),
+        "rate": pd.to_numeric(df["Taxa Compra Manha"], errors="coerce"),
+    })
+    out = out[(out["rate"] > 0) & (out["date"] >= pd.Timestamp(start))]
+    return out.sort_values(["date", "maturity"]).reset_index(drop=True)
+
+
+def fetch_tesouro_ntnf() -> pd.DataFrame:
+    r = _get(TESOURO_URL)
+    r.encoding = "latin-1" if r.encoding is None else r.encoding
+    return parse_tesouro_csv(r.text)
+
+
+# --------------------------------------------------------------------------- World Bank
+WB_URL = "https://api.worldbank.org/v2/country/BRA/indicator/{ind}"
+
+
+def parse_worldbank(payload: list) -> pd.Series:
+    rows = [r for r in payload[1] if r.get("value") is not None]
+    idx = pd.to_datetime([f"{r['date']}-12-31" for r in rows])
+    return pd.Series([float(r["value"]) for r in rows], index=idx).sort_index()
+
+
+def fetch_worldbank(indicator: str) -> pd.Series:
+    r = _get(WB_URL.format(ind=indicator), params={"format": "json", "date": "2000:2030", "per_page": 200})
+    return parse_worldbank(r.json())
