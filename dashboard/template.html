@@ -146,7 +146,7 @@
 
   <div class="panel" id="dash">
     <section><h2>Currency and external position</h2><div class="grid" data-ids="reer,ca"></div></section>
-    <section><h2>Economy</h2><div class="grid" data-ids="growth,unemp,gdppc"></div></section>
+    <section><h2>Economy</h2><div class="grid" data-ids="growth,unemp,gdppc,gdppc_brl"></div></section>
     <section><h2>Inflation and interest rates</h2><div class="grid" data-ids="inflation,rates"></div></section>
     <section><h2>Public finances</h2><div class="grid" data-ids="primary,debt"></div></section>
   </div>
@@ -175,10 +175,10 @@
 {
 const DATA = /*__DATA__*/null;
 const PLANO_REAL = "1994-07-01";
-const LABEL_FMT = { reer: v => fmtN(v, 0), gdppc: v => "$" + fmtN(v, 0), growth: v => sign(v, 1) + "%",
+const LABEL_FMT = { reer: v => fmtN(v, 0), gdppc: v => "$" + fmtN(v, 0), gdppc_brl: v => "R$ " + fmtN(v, 0), growth: v => sign(v, 1) + "%",
   unemp: v => fmtN(v, 1) + "%", debt: v => fmtN(v, 1) + "%", primary: v => sign(v, 2) + "%", ca: v => sign(v, 2) + "%" };
-const HOVER_FMT = { gdppc: "%{y:$,.0f}", reer: "%{y:,.0f}", growth: "%{y:.1f}%" };
-const STALE_SOURCES = { reer: ["usdbrl_m","us_cpi","ipca_m","bis_reer"], growth: ["gdp_yoy","ibcbr_sa"],
+const HOVER_FMT = { gdppc: "%{y:$,.0f}", gdppc_brl: "R$ %{y:,.0f}", reer: "%{y:,.0f}", growth: "%{y:.1f}%" };
+const STALE_SOURCES = { reer: ["usdbrl_m","us_cpi","ipca_m","bis_reer"], growth: ["gdp_yoy"], gdppc_brl: ["gdp_brl_monthly","ipca_m","wb_pop"],
   gdppc: ["gdp_usd_monthly","wb_pop"], unemp: ["unemployment"], inflation: ["ipca_12m","core_ex0_m"],
   rates: ["selic_target","ntnf","focus_ipca12m"], debt: ["gross_debt"], primary: ["primary_nfsp_12m"], ca: ["current_account_12m"] };
 
@@ -325,12 +325,12 @@ function figure(c) {
   order.forEach((i, k) => {
     const l = labels[i];
     traces.push({ x: [iso(xLab)], y: [pos[k]], mode: "text", text: [`<b>${fmt(l.y)}</b>`], textposition: "middle right",
-                  textfont: { size: 12, color: l.color }, legendgroup: l.g, showlegend: false, hoverinfo: "skip",
+                  textfont: { size: 13, color: l.color }, legendgroup: l.g, showlegend: false, hoverinfo: "skip",
                   cliponaxis: false, visible: l.hidden ? "legendonly" : true });
   });
   const named = c.traces.length + (c.refs || []).filter(r => r.label).length;
   const layout = {
-    height: 320, margin: { l: 8, r: c.id === "gdppc" ? 72 : 58, t: named > 1 ? 36 : 8, b: 8 },
+    height: 320, margin: { l: 8, r: c.id === "gdppc_brl" ? 92 : c.id === "gdppc" ? 78 : 62, t: named > 1 ? 36 : 8, b: 8 },
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
     font: { family: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", size: 12, color: css("--text-2") },
     hovermode: "x unified", hoverlabel: { bgcolor: css("--surface"), bordercolor: css("--border"), font: { color: css("--text") } },
@@ -339,7 +339,8 @@ function figure(c) {
     xaxis: { type: "date", automargin: true, range: [iso(x0 - span * 0.01), iso(xLab)], showgrid: false, linecolor: css("--axis"),
              ticks: "outside", tickcolor: css("--axis") },
     yaxis: { gridcolor: css("--grid"), zeroline: false, tickformat: c.yfmt, automargin: true,
-             ticksuffix: c.id === "reer" || c.id === "gdppc" ? "" : "%" },
+             ticksuffix: ["reer", "gdppc", "gdppc_brl"].includes(c.id) ? "" : "%",
+             tickprefix: c.id === "gdppc_brl" ? "R$ " : "" },
   };
   return { traces, layout };
 }

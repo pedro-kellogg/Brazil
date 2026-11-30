@@ -104,7 +104,7 @@ def target_band(index: pd.DatetimeIndex):
 
 
 # ----------------------------------------------------------------- charts
-MONTHLY_KEYS = ("bis_reer", "ibcbr_sa", "gdp_usd_monthly", "unemployment", "ipca_12m", "ipca_m",
+MONTHLY_KEYS = ("bis_reer", "gdp_usd_monthly", "gdp_brl_monthly", "unemployment", "ipca_12m", "ipca_m",
                 "core_ex0_m", "gross_debt", "primary_nfsp_12m", "current_account_12m", "usdbrl_m", "us_cpi")
 
 
@@ -121,9 +121,11 @@ CHART_LABELS = {
     "reer": ("Index, average since Jul 1994 = 100 · BRL per USD in real terms (higher = weaker real)",
              "BCB (PTAX, IPCA) · BLS via FRED (US CPI) · BIS"),
     "ca": ("% of GDP, 12-month sum · negative = deficit", "Banco Central do Brasil, balance of payments"),
-    "growth": ("% change vs. same period a year earlier", "IBGE national accounts · BCB (IBC-Br)"),
+    "growth": ("% change vs. same quarter a year earlier", "IBGE, quarterly national accounts"),
     "unemp": ("% of the labour force, rolling quarter", "IBGE, PNAD Contínua"),
     "gdppc": ("Current US$ per person, rolling 12 months", "BCB (GDP in US$) · World Bank (population)"),
+    "gdppc_brl": ("R$ per person at latest-month prices (IPCA-deflated), rolling 12 months",
+                  "BCB (GDP in R$) · IBGE (IPCA) · World Bank (population)"),
     "inflation": ("% change over 12 months, with the inflation target band", "IBGE (IPCA) · BCB (core IPCA-EX0) · CMN"),
     "rates": ("% per year", "BCB (Selic, Focus survey) · Tesouro Nacional (NTN-F)"),
     "primary": ("% of GDP, 12-month sum · positive = surplus", "Banco Central do Brasil, fiscal statistics"),
@@ -207,36 +209,31 @@ def _build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
         },
         "yfmt": ",.0f",
     })
-    # 2 ---------------------------------------------------- Real GDP growth + IBC-Br
+    # 2 ---------------------------------------------------- Real GDP growth
     gdp = raw["gdp_yoy"]
-    ibc = raw["ibcbr_sa"]
-    ibc_yoy = ibc.pct_change(12, fill_method=None) * 100
     d_g, v_g = _latest(gdp)
-    d_i, v_i = _latest(ibc_yoy)
+    yr_g = gdp.get(d_g - pd.offsets.QuarterEnd(4))
     gx, gy = _xy(gdp, nd=1)
-    ix, iy = _xy(ibc_yoy, nd=2)
     charts.append({
         "id": "growth",
-        "title": "Real GDP growth and IBC-Br",
+        "title": "Real GDP growth",
         "question": "Is the economy speeding up or slowing down?",
         "traces": [
-            {"name": "Real GDP, % y/y (quarterly)", "x": gx, "y": gy, "type": "bar", "slot": 1},
-            {"name": "IBC-Br, % y/y (monthly)", "x": ix, "y": iy, "type": "line", "slot": 2},
+            {"name": "Real GDP, % y/y", "x": gx, "y": gy, "type": "bar", "slot": 1},
         ],
         "refs": [{"y": 0, "label": ""}],
         "kpis": [
             {"label": "Real GDP, y/y", "value": f"{v_g:+.1f}%", "date": _fmt_quarter(d_g)},
-            {"label": "IBC-Br, y/y", "value": f"{v_i:+.1f}%", "date": _fmt_month(d_i)},
+            {"label": "A year earlier", "value": f"{yr_g:+.1f}%" if yr_g is not None else "n/a",
+             "date": _fmt_quarter(d_g - pd.offsets.QuarterEnd(4))},
         ],
         "meta": {
-            "units": "% change vs. same period of previous year",
-            "frequency": "GDP: quarterly · IBC-Br: monthly",
-            "sources": [["IBGE, Quarterly National Accounts (SIDRA table 5932)", "https://sidra.ibge.gov.br/tabela/5932"],
-                        ["Banco Central do Brasil, IBC-Br (SGS 24364)", "https://www3.bcb.gov.br/sgspub/"]],
-            "latest": f"GDP {_fmt_quarter(d_g)} · IBC-Br {_fmt_month(d_i)}",
-            "transform": "GDP: published by IBGE as % y/y (no transformation). IBC-Br: year-on-year % change "
-                         "computed from the seasonally adjusted index (2002 = 100). IBC-Br is the central bank's "
-                         "monthly proxy for GDP and arrives ~2 months after the month ends.",
+            "units": "% change vs. same quarter of previous year",
+            "frequency": "Quarterly",
+            "sources": [["IBGE, Quarterly National Accounts (SIDRA table 5932)", "https://sidra.ibge.gov.br/tabela/5932"]],
+            "latest": _fmt_quarter(d_g),
+            "transform": "None: published by IBGE as the % change in real GDP (at market prices) against the same "
+                         "quarter a year earlier. Series starts in 1996 (quarterly accounts begin in 1995).",
             "convention": "",
         },
         "yfmt": ".0f",
@@ -294,6 +291,52 @@ def _build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             checks.append({"check": f"GDP per capita {y_last}: our calculation vs World Bank",
                            "ours": f"${ours:,.0f}", "reference": f"${wb_last.iloc[-1]:,.0f}",
                            "diff": f"{diff:+.2f}%", "pass": bool(abs(diff) < 2.0)})
+
+    # 3b --------------------------------------------------- GDP per capita, R$ at constant prices
+    # Deflate each month's nominal GDP by that month's IPCA level, sum 12 months, divide by population,
+    # and express in prices of the latest month.
+    ipm_b = raw["ipca_m"]
+    p_idx = (1 + ipm_b[ipm_b.index >= PLANO_REAL] / 100).cumprod()          # IPCA level, Jun 1994 = 1
+    gdp_brl = raw["gdp_brl_monthly"]
+    gdp_brl = gdp_brl[gdp_brl.index >= PLANO_REAL]
+    p_al = p_idx.reindex(gdp_brl.index)
+    base_d = p_al.dropna().index[-1]
+    real_m = (gdp_brl * p_al.loc[base_d] / p_al).dropna()                  # R$ million, latest-month prices
+    real_12m = real_m.rolling(12).sum().dropna() * 1e6
+    pop_b = monthly_population(raw["wb_pop"], real_12m.index[-1])
+    gdppc_brl = (real_12m / pop_b.reindex(real_12m.index)).dropna()
+    d_b2, v_b2 = _latest(gdppc_brl)
+    yr_b2 = gdppc_brl.get(d_b2 - pd.offsets.MonthEnd(12))
+    peak_b2 = gdppc_brl.idxmax()
+    bx2, by2 = _xy(gdppc_brl, nd=0)
+    charts.append({
+        "id": "gdppc_brl",
+        "title": "GDP per capita in reais (constant prices)",
+        "question": "Are Brazilians richer or poorer in local purchasing power?",
+        "traces": [{"name": "Rolling 12 months", "x": bx2, "y": by2, "type": "line", "slot": 1}],
+        "refs": [],
+        "kpis": [
+            {"label": "Latest, 12-month", "value": f"R$ {v_b2:,.0f}", "date": _fmt_month(d_b2)},
+            {"label": "vs. 12 months earlier", "value": f"{(v_b2 / yr_b2 - 1) * 100:+.1f}%" if yr_b2 else "n/a"},
+            {"label": "Peak", "value": f"R$ {gdppc_brl.max():,.0f}", "date": _fmt_month(peak_b2)},
+        ],
+        "meta": {
+            "units": f"R$ per person, in {base_d.strftime('%b %Y')} prices",
+            "frequency": "Monthly (rolling 12-month sum)",
+            "sources": [["Banco Central do Brasil, monthly GDP at current prices in R$ (SGS 4380)", "https://www3.bcb.gov.br/sgspub/"],
+                        ["IBGE IPCA via Banco Central do Brasil, monthly % change (SGS 433)", "https://sidra.ibge.gov.br/tabela/1737"],
+                        ["World Bank WDI, population SP.POP.TOTL", "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=BR"]],
+            "latest": _fmt_month(d_b2),
+            "transform": "Each month's nominal GDP is deflated by that month's IPCA level and restated in prices of "
+                         f"the latest month ({base_d.strftime('%b %Y')}); the last 12 months are summed and divided "
+                         "by population (World Bank mid-year, interpolated monthly as in the US$ chart). The line "
+                         "starts in June 1995, the first 12-month window entirely inside the Plano Real.",
+            "convention": "Constant prices, deflated by consumer prices (IPCA) rather than the GDP deflator, so it "
+                          "reads as purchasing power in today's reais. Compare with the US$ chart: the gap between "
+                          "the two lines is mostly the exchange rate.",
+        },
+        "yfmt": ",.0f",
+    })
 
     # 4 ---------------------------------------------------- Unemployment
     un = raw["unemployment"]
