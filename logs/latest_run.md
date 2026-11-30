@@ -1,7 +1,7 @@
-# Latest refresh: 30 Nov 2026, 03:30 UTC (00:30 Brasília)
+# Latest refresh: 30 Nov 2026, 03:42 UTC (00:42 Brasília)
 
-Status: **ok** (trigger: schedule)  
-Last fully successful refresh: 30 Nov 2026, 03:30 UTC (00:30 Brasília)
+Status: **ok** (trigger: push)  
+Last fully successful refresh: 30 Nov 2026, 03:42 UTC (00:42 Brasília)
 
 ## Series pulled
 
