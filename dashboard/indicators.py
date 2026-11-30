@@ -118,18 +118,18 @@ def _monthly_to_month_end(s: pd.Series) -> pd.Series:
 
 # Shown on every chart: a one-line units subtitle (under the title) and a one-line source (under the chart)
 CHART_LABELS = {
-    "reer": ("Index, average since Jul 1994 = 100 · BRL per USD in real terms (higher = weaker real)",
+    "reer": ("Monthly · Index, average since Jul 1994 = 100 · BRL per USD in real terms (higher = weaker real)",
              "BCB (PTAX, IPCA) · BLS via FRED (US CPI) · BIS"),
-    "ca": ("% of GDP, 12-month sum · negative = deficit", "Banco Central do Brasil, balance of payments"),
-    "growth": ("% change vs. same quarter a year earlier", "IBGE, quarterly national accounts"),
-    "unemp": ("% of the labour force, rolling quarter", "IBGE, PNAD Contínua"),
-    "gdppc": ("Current US$ per person, rolling 12 months", "BCB (GDP in US$) · World Bank (population)"),
-    "gdppc_brl": ("R$ per person at latest-month prices (IPCA-deflated), rolling 12 months",
+    "ca": ("Monthly · % of GDP, 12-month sum · negative = deficit", "Banco Central do Brasil, balance of payments"),
+    "growth": ("Quarterly · % change vs. same quarter a year earlier", "IBGE, quarterly national accounts"),
+    "unemp": ("Monthly · % of the labour force, rolling quarter", "IBGE, PNAD Contínua"),
+    "gdppc": ("Monthly · Current US$ per person, rolling 12 months", "BCB (GDP in US$) · World Bank (population)"),
+    "gdppc_brl": ("Monthly · R$ per person at latest-month prices (IPCA-deflated), rolling 12 months",
                   "BCB (GDP in R$) · IBGE (IPCA) · World Bank (population)"),
-    "inflation": ("% change over 12 months, with the inflation target band", "IBGE (IPCA) · BCB (core IPCA-EX0) · CMN"),
-    "rates": ("% per year", "BCB (Selic, Focus survey) · Tesouro Nacional (NTN-F)"),
-    "primary": ("% of GDP, 12-month sum · positive = surplus", "Banco Central do Brasil, fiscal statistics"),
-    "debt": ("% of GDP · general government, 2008 methodology", "Banco Central do Brasil, fiscal statistics"),
+    "inflation": ("Monthly · % change over 12 months, with the inflation target band", "IBGE (IPCA) · BCB (core IPCA-EX0) · CMN"),
+    "rates": ("Daily, shown at month-end · % per year", "BCB (Selic, Focus survey) · Tesouro Nacional (NTN-F)"),
+    "primary": ("Monthly · % of GDP, 12-month sum · positive = surplus", "Banco Central do Brasil, fiscal statistics"),
+    "debt": ("Monthly · % of GDP · general government, 2008 methodology", "Banco Central do Brasil, fiscal statistics"),
 }
 
 
