@@ -14,18 +14,18 @@ comparing with the value the dashboard pipeline produced from the same data.
 | US CPI-U, NSA (gap) | FRED CPIAUCNS (BLS) | Oct 2025 | missing (shutdown) | interpolated, flagged in ⓘ | ✅ |
 | IPCA, monthly (deflator base) | BCB SGS 433 | Jul 1994 | 6.84% | 6.84% | ✅ |
 | Real GDP growth, y/y | IBGE SIDRA 5932, v6561, PIB a preços de mercado | Q2 2026 | 2.0% | +2.0% | ✅ |
-| IBC-Br (s.a. index) | BCB SGS 24364 | Sep 2026 | 109.77734 | 109.8 (y/y shown: +0.9%) | ✅ |
 | Monthly GDP, US$ million | BCB SGS 4385 | Oct 2026 | 228,520 | 228,520 | ✅ |
+| Monthly GDP, R$ million | BCB SGS 4380 | Oct 2026 | 1,173,076.4 | 1,173,076.4 (per capita: R$ 64,092) | ✅ |
 | Population | World Bank SP.POP.TOTL | 2025 | 212,812,405 | 212,812,405 | ✅ |
 | GDP per capita, US$ | World Bank NY.GDP.PCAP.CD | 2025 | $10,713 | $10,701 (our calculation, −0.12%) | ✅ |
 | Unemployment rate | IBGE SIDRA 6381 (PNAD Contínua), Aug–Oct 2026 | Oct 2026 | 5.1% | 5.1% | ✅ |
 | IPCA, 12 months | IBGE SIDRA 1737, v2265 | Oct 2026 | 4.63% | 4.63% | ✅ |
 | IPCA, monthly (cross-check input) | BCB SGS 433 | Oct 2026 | 0.14% | 0.14% | ✅ |
-| Core IPCA-MS, monthly | BCB SGS 4466 | Oct 2026 | 0.27% | 0.27% (12m: 4.41%) | ✅ |
 | Core IPCA-EX0, monthly | BCB SGS 11427 | Oct 2026 | 0.10% | 0.10% | ✅ |
 | Selic target | BCB SGS 432 | 28 Nov 2026 | 13.75% | 13.75% | ✅ |
 | Expected IPCA, next 12m (median, smoothed) | BCB Focus / Olinda API | 19 Nov 2026 | 5.4092% | 5.41% | ✅ |
 | NTN-F Jan-2037 buy rate | Tesouro Transparente, Tesouro Direto CSV | 27 Nov 2026 | 14.02% | 14.02% (≈10y yield) | ✅ |
+| NTN-F Jan-2037 buy rate, official price feed | Tesouro Direto (tesourodireto.com.br, "Rendimento dos Títulos") | 27 Nov 2026 close | 14.28% | 14.28% (fallback when the history file is unavailable) | ✅ |
 | Gross government debt | BCB SGS 13762 | Sep 2026 | 82.95% of GDP | 83.0% | ✅ |
 | Primary balance (NFSP, +=deficit) | BCB SGS 5793 | Sep 2026 | 0.52 | −0.52% (sign flipped) | ✅ |
 | Current account, 12m | BCB SGS 23079 | Oct 2026 | −2.34% of GDP | −2.34% | ✅ |
@@ -58,5 +58,5 @@ The refresh runs on GitHub Actions twice a day (10:17 and 22:17 UTC). Evidence t
   `ok <series>` for every source and the latest-observation table;
 - `logs/refresh_log.csv`, which gains one line per run, e.g.
   `2026-11-30T10:18:05+00:00,schedule,ok,19,0,,2/2`; and
-- a screenshot of the live page's *Data refresh* tab (status and refresh log), and of the **Last successful
+- a screenshot of the live page's *Data & refresh* tab (status, cross-checks and refresh log), and of the **Last successful
   refresh** line under the question next to a chart's latest value · date line.

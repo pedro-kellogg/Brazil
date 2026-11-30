@@ -15,7 +15,7 @@ derailing growth, the public finances or the currency?*
 | 3 | GDP per capita in US$ | BCB SGS 4385 ÷ World Bank population; World Bank annual as cross-check | Monthly (12m rolling) |
 | 3b | GDP per capita in reais at constant prices (IPCA-deflated) | BCB SGS 4380 · IPCA (SGS 433) · World Bank population | Monthly (12m rolling) |
 | 4 | Unemployment rate | IBGE PNAD Contínua (SIDRA 6381) | Monthly (rolling quarter) |
-| 5 | IPCA headline and core (12m) vs. target band | IBGE SIDRA 1737 · BCB SGS 4466, 11427 · CMN | Monthly |
+| 5 | IPCA headline and core ex-food & regulated (12m) vs. target band | IBGE SIDRA 1737 · BCB SGS 11427 · CMN | Monthly |
 | 6 | Selic, ≈10-year yield, real ex-ante policy rate | BCB SGS 432 · Tesouro Direto NTN-F · BCB Focus | Daily → month-end |
 | 7 | General government gross debt, % GDP | BCB SGS 13762 | Monthly |
 | 8 | Primary balance, % GDP (12m) | BCB SGS 5793 (sign flipped) | Monthly |
@@ -24,8 +24,8 @@ derailing growth, the public finances or the currency?*
 Every chart shows its units under the title, its source and latest value · date under the chart, and an ⓘ
 panel with frequency, latest observation, full source links, transformation and quotation convention. The
 page opens on the last 10 years; the time-range control also offers 5 years, *Since beginning of Plano
-Real* (July 1994) and *Custom* years. The *Data checks* tab lists the automatic cross-checks and the latest
-observation of every raw series.
+Real* (July 1994) and *Custom* years. The *Data & refresh* tab holds the refresh status, the automatic cross-checks, the
+refresh log and the latest observation of every raw series.
 
 **10-year yield source:** the full Tesouro Direto history file is tried first. If GitHub's servers can't
 download it, the run keeps the saved history and adds the latest rates from Tesouro Direto's official
@@ -45,7 +45,7 @@ GitHub Actions (.github/workflows/refresh.yml)
 ```
 
 - A line under the question shows **Last successful refresh** (only advances when *every* source
-  succeeds), separately from each chart's latest observation. The *Data refresh* tab has the full status
+  succeeds), separately from each chart's latest observation. The *Data & refresh* tab has the full status
   and the log of recent runs.
 - If a source is down, its last good copy is used, its chart shows a red **stale** badge, and the run is
   marked failed in the Actions tab, but the page is still published.

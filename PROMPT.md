@@ -59,6 +59,9 @@ Built with Claude (Anthropic) acting as an AI coding agent. The conversation had
   static page and publishes it on GitHub Pages. Each chart shows units under the title and source plus
   latest value · date under the chart; the question is back on the page; refresh status sits in a
   right-hand panel.
+- Later: refresh status, cross-checks and run log merged into one "Data & refresh" tab; trimmed-mean core
+  (IPCA-MS) and IBC-Br removed; GDP per capita in reais at constant prices added next to the US$ chart;
+  official Tesouro Direto price feed used for the 10-year yield when the history file is unavailable.
 
 ## Design decisions the agent made (and why)
 

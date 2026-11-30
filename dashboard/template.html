@@ -100,7 +100,7 @@
   .tbl a { color: inherit; }
   .pass { color: var(--ok); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
 
-  /* data refresh tab */
+  /* data & refresh tab */
   .refreshline { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
   .refreshline button { font: inherit; background: none; border: none; padding: 0; color: var(--s1); cursor: pointer; text-decoration: underline; }
   .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -140,8 +140,7 @@
 
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="dash">Dashboard</button>
-    <button role="tab" aria-selected="false" data-tab="checks">Data checks</button>
-    <button role="tab" aria-selected="false" data-tab="refresh">Data refresh</button>
+    <button role="tab" aria-selected="false" data-tab="data">Data &amp; refresh</button>
   </div>
 
   <div class="panel" id="dash">
@@ -151,18 +150,15 @@
     <section><h2>Public finances</h2><div class="grid" data-ids="primary,debt"></div></section>
   </div>
 
-  <div class="panel" id="checks" hidden>
-    <h2>Automatic cross-checks (run on every refresh)</h2>
-    <div class="tbl" id="checks-tbl"></div>
-    <h2>Latest observation of every raw series</h2>
-    <div class="tbl" id="series-tbl"></div>
-  </div>
-
-  <div class="panel" id="refresh" hidden>
+  <div class="panel" id="data" hidden>
     <h2>Data refresh</h2>
     <div class="status-grid" id="refresh-status"></div>
+    <h2>Automatic cross-checks (run on every refresh)</h2>
+    <div class="tbl" id="checks-tbl"></div>
     <h2>Refresh log</h2>
     <div class="tbl" id="refresh-log"></div>
+    <h2>Latest observation of every raw series</h2>
+    <div class="tbl" id="series-tbl"></div>
   </div>
 
   <footer>Sources: Banco Central do Brasil (SGS, Focus), IBGE (SIDRA), Tesouro Nacional (Tesouro Direto), BIS,
@@ -193,7 +189,7 @@ const iso = t => new Date(t).toISOString().slice(0, 10);
 const R = DATA.refresh;
 const okRun = R.status === "ok";
 document.getElementById("refreshline").innerHTML = `Last successful refresh: <strong>${esc(R.last_success)}</strong> ·
-  updates twice a day · <button type="button" data-goto="refresh">refresh details</button>`;
+  updates twice a day · <button type="button" data-goto="data">refresh details</button>`;
 document.getElementById("refresh-status").innerHTML = [
   ["Last successful refresh", `<span>${esc(R.last_success)}</span>`],
   ["Last run", `${esc(R.last_attempt)}<br><span class="${okRun ? "ok" : "bad"}">${esc(R.status)}</span>`],

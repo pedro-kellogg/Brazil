@@ -41,7 +41,7 @@ def build_site() -> Path:
             "log": _log_rows(),
         },
         "series": [{"Series": v["description"], "Status": v["status"], "Latest obs.": v["latest_date"],
-                    "Value": v["latest_value"], "Fetched": v.get("fetched_at", ""), "Check against": v["check_url"]}
+                    "Value": v["latest_value"], "Fetched": (v.get("fetched_at") or "").replace("T", " ")[:16] + (" UTC" if v.get("fetched_at", "")[:2] == "20" else ""), "Check against": v["check_url"]}
                    for v in state.get("series", {}).values()],
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
