@@ -179,7 +179,7 @@ const LABEL_FMT = { reer: v => fmtN(v, 0), gdppc: v => "$" + fmtN(v, 0), growth:
   unemp: v => fmtN(v, 1) + "%", debt: v => fmtN(v, 1) + "%", primary: v => sign(v, 2) + "%", ca: v => sign(v, 2) + "%" };
 const HOVER_FMT = { gdppc: "%{y:$,.0f}", reer: "%{y:,.0f}", growth: "%{y:.1f}%" };
 const STALE_SOURCES = { reer: ["usdbrl_m","us_cpi","ipca_m","bis_reer"], growth: ["gdp_yoy","ibcbr_sa"],
-  gdppc: ["gdp_usd_monthly","wb_pop"], unemp: ["unemployment"], inflation: ["ipca_12m","core_ms_m","core_ex0_m"],
+  gdppc: ["gdp_usd_monthly","wb_pop"], unemp: ["unemployment"], inflation: ["ipca_12m","core_ex0_m"],
   rates: ["selic_target","ntnf","focus_ipca12m"], debt: ["gross_debt"], primary: ["primary_nfsp_12m"], ca: ["current_account_12m"] };
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

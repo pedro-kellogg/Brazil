@@ -104,7 +104,7 @@ def target_band(index: pd.DatetimeIndex):
 
 
 # ----------------------------------------------------------------- charts
-MONTHLY_KEYS = ("bis_reer", "ibcbr_sa", "gdp_usd_monthly", "unemployment", "ipca_12m", "ipca_m", "core_ms_m",
+MONTHLY_KEYS = ("bis_reer", "ibcbr_sa", "gdp_usd_monthly", "unemployment", "ipca_12m", "ipca_m",
                 "core_ex0_m", "gross_debt", "primary_nfsp_12m", "current_account_12m", "usdbrl_m", "us_cpi")
 
 
@@ -124,7 +124,7 @@ CHART_LABELS = {
     "growth": ("% change vs. same period a year earlier", "IBGE national accounts · BCB (IBC-Br)"),
     "unemp": ("% of the labour force, rolling quarter", "IBGE, PNAD Contínua"),
     "gdppc": ("Current US$ per person, rolling 12 months", "BCB (GDP in US$) · World Bank (population)"),
-    "inflation": ("% change over 12 months, with the inflation target band", "IBGE (IPCA) · BCB (core measures) · CMN"),
+    "inflation": ("% change over 12 months, with the inflation target band", "IBGE (IPCA) · BCB (core IPCA-EX0) · CMN"),
     "rates": ("% per year", "BCB (Selic, Focus survey) · Tesouro Nacional (NTN-F)"),
     "primary": ("% of GDP, 12-month sum · positive = surplus", "Banco Central do Brasil, fiscal statistics"),
     "debt": ("% of GDP · general government, 2008 methodology", "Banco Central do Brasil, fiscal statistics"),
@@ -325,16 +325,14 @@ def _build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
 
     # 5 ---------------------------------------------------- Inflation
     ipca = raw["ipca_12m"]
-    ms12 = compound_12m(raw["core_ms_m"])
     ex012 = compound_12m(raw["core_ex0_m"])
-    ms12.index = ms12.index.to_period("M").to_timestamp(how="end").normalize()
     ex012.index = ex012.index.to_period("M").to_timestamp(how="end").normalize()
     # 12-month rates only from Jun 1995: earlier windows include pre-Real hyperinflation months
-    ipca, ms12, ex012 = (x[x.index >= FIRST_FULL_12M] for x in (ipca, ms12, ex012))
+    ipca, ex012 = (x[x.index >= FIRST_FULL_12M] for x in (ipca, ex012))
     band_idx = pd.date_range(TARGETING_START, ipca.index[-1], freq="ME")
     c, lo, hi = target_band(band_idx)
     d_p, v_p = _latest(ipca)
-    d_c, v_c = _latest(ms12)
+    d_c, v_c = _latest(ex012)
     bx = [d.strftime("%Y-%m-%d") for d in band_idx]
     charts.append({
         "id": "inflation",
@@ -346,24 +344,23 @@ def _build_charts(raw: dict) -> tuple[list[dict], list[dict]]:
             {"name": "Target centre", "x": bx, "y": c.round(2).tolist(), "type": "line", "dash": "dot",
              "neutral": True, "shape": "hv"},
             {"name": "IPCA headline", "x": _xy(ipca)[0], "y": _xy(ipca)[1], "type": "line", "slot": 1},
-            {"name": "Core: trimmed mean (IPCA-MS)", "x": _xy(ms12)[0], "y": _xy(ms12)[1], "type": "line", "slot": 2},
-            {"name": "Core: ex-food & regulated (IPCA-EX0)", "x": _xy(ex012)[0], "y": _xy(ex012)[1], "type": "line", "slot": 3},
+            {"name": "Core: ex-food & regulated (IPCA-EX0)", "x": _xy(ex012)[0], "y": _xy(ex012)[1], "type": "line", "slot": 2},
         ],
         "refs": [],
         "kpis": [
             {"label": "IPCA, 12m", "value": f"{v_p:.2f}%", "date": _fmt_month(d_p)},
-            {"label": "Core IPCA-MS, 12m", "value": f"{v_c:.2f}%", "date": _fmt_month(d_c)},
+            {"label": "Core IPCA-EX0, 12m", "value": f"{v_c:.2f}%", "date": _fmt_month(d_c)},
             {"label": "Target", "value": "3.0% ± 1.5 pp", "note": "continuous since 2025"},
         ],
         "meta": {
             "units": "% change over 12 months",
             "frequency": "Monthly",
             "sources": [["IBGE, IPCA (SIDRA table 1737)", "https://sidra.ibge.gov.br/tabela/1737"],
-                        ["Banco Central do Brasil, core IPCA measures (SGS 4466, 11427)", "https://www3.bcb.gov.br/sgspub/"],
+                        ["Banco Central do Brasil, core IPCA excluding food at home and regulated prices, IPCA-EX0 (SGS 11427)", "https://www3.bcb.gov.br/sgspub/"],
                         ["CMN inflation targets", "https://www.bcb.gov.br/controleinflacao/historicometas"]],
             "latest": _fmt_month(d_p),
-            "transform": "Headline: 12-month accumulated change published by IBGE. Cores: BCB publishes monthly % "
-                         "changes; 12-month rates are compounded here as Π(1 + m/100) − 1 over the last 12 months. "
+            "transform": "Headline: 12-month accumulated change published by IBGE. Core (IPCA-EX0): BCB publishes "
+                         "monthly % changes; 12-month rates are compounded here as Π(1 + m/100) − 1 over the last 12 months. "
                          "Lines start in June 1995, the first 12-month window entirely after the Plano Real (earlier "
                          "windows include the hyperinflation months, with 12-month rates above 1,000%). Target band: "
                          "inflation targeting began in June 1999; CMN annual targets through 2024 (final adjusted "
