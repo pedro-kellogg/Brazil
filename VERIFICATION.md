@@ -49,7 +49,7 @@ matching the IBGE figures above.
 | GDP per capita 2025 vs World Bank | $10,701 | $10,713 | −0.12% | ✅ Pass |
 | IPCA 12m Oct 2026: compounded BCB monthly vs IBGE published | 4.63% | 4.63% | 0.00 pp | ✅ Pass |
 
-Seven parser tests (`tests/test_parsers.py`) built from real responses also run before every refresh.
+Twelve parser tests (`tests/test_parsers.py`) built from real responses also run before every refresh.
 
 ## 3. Successful refresh
 

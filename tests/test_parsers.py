@@ -1,3 +1,4 @@
+import pytest
 """Parser tests built from real responses captured from each source (28 Nov 2026).
 
 Run with:  python -m pytest -q
@@ -105,3 +106,29 @@ def test_sgs_retries_non_json(monkeypatch):
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     out = S.fetch_sgs(1, "2026-11-01")
     assert calls["n"] == 2 and out.iloc[-1] == 5.50
+
+
+def test_sgs_old_window_outage_uses_saved(monkeypatch):
+    """A 502 on a window that ended years ago falls back to the saved values;
+    a failure on the recent window still fails the series."""
+    class R:
+        def __init__(self, rows): self.rows = rows
+        def json(self): return self.rows
+    def fake_get(url, params=None, **k):
+        if params["dataInicial"].endswith("2014"):
+            raise RuntimeError("GET failed after 4 attempts (502 Bad Gateway)")
+        return R([{"data": "02/" + params["dataInicial"][3:], "valor": "13.75"}])
+    monkeypatch.setattr(S, "_get", fake_get)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    saved = pd.Series([11.0, 7.0, 10.5], index=pd.to_datetime(["2016-01-04", "2020-01-02", "2024-06-03"]))
+    out = S.fetch_sgs(432, "2004-01-01", cached=lambda: saved)
+    assert out.loc["2016-01-04"] == 11.0 and out.loc["2020-01-02"] == 7.0 and out.iloc[-1] == 13.75
+    with pytest.raises(RuntimeError):
+        S.fetch_sgs(432, "2004-01-01")                       # no saved copy -> still fails
+    def recent_down(url, params=None, **k):
+        if params["dataInicial"].endswith("2024"):
+            raise RuntimeError("502")
+        return R([])
+    monkeypatch.setattr(S, "_get", recent_down)
+    with pytest.raises(RuntimeError):
+        S.fetch_sgs(432, "2004-01-01", cached=lambda: saved)  # recent window never falls back

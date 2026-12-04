@@ -16,7 +16,7 @@ HEADERS = {"User-Agent": "brazil-macro-dashboard/1.0 (educational project)"}
 TIMEOUT = (20, 90)          # (connect, read) seconds
 
 
-def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bool = False, timeout=None):
+def _get(url: str, *, params=None, headers=None, retries: int = 4, empty_404: bool = False, timeout=None):
     """GET with retries. With empty_404=True a 404 returns None (BCB SGS answers 404
     'Value(s) not found' for a date window before a series begins)."""
     last = None
@@ -27,10 +27,10 @@ def _get(url: str, *, params=None, headers=None, retries: int = 3, empty_404: bo
                 return None
             r.raise_for_status()
             return r
-        except requests.RequestException as e:  # retry transient errors
+        except requests.RequestException as e:  # retry transient errors (timeouts, 5xx)
             last = e
             if attempt < retries - 1:
-                time.sleep(3 * (attempt + 1))
+                time.sleep(5 * 2 ** attempt)    # 5 s, 10 s, 20 s ...
     raise RuntimeError(f"GET failed after {retries} attempts: {url} ({last})")
 
 
@@ -47,28 +47,46 @@ def parse_sgs(payload: list[dict]) -> pd.Series:
     return pd.Series(pd.to_numeric(df["valor"], errors="coerce").values, index=idx).dropna().sort_index()
 
 
-def fetch_sgs(code: int, start: str = "2000-01-01") -> pd.Series:
+def fetch_sgs(code: int, start: str = "2000-01-01", cached=None) -> pd.Series:
     """Fetch a full SGS series. Since March 2025 the API requires a date window
-    of at most 10 years per request, so we query in 10-year chunks."""
+    of at most 10 years per request, so we query in 10-year chunks.
+
+    `cached` (optional) returns the series saved by the previous refresh. If a window that
+    ended more than two years ago cannot be downloaded (e.g. the BCB API answers 502), its
+    saved values are used instead, so a temporary outage on old history does not mark the
+    series stale. Recent windows must always download successfully."""
     start_d = pd.Timestamp(start).date()
     end_d = date.today()
+    old_cutoff = date(end_d.year - 2, end_d.month, 1)
+    saved = None
     parts = []
     s = start_d
     while s <= end_d:
         e = min(date(s.year + 9, 12, 31), end_d)
         params = {"formato": "json", "dataInicial": s.strftime("%d/%m/%Y"), "dataFinal": e.strftime("%d/%m/%Y")}
-        for attempt in range(3):
-            r = _get(SGS_URL.format(code=code), params=params, empty_404=True)
-            if r is None:                 # None = no observations in this window
-                break
-            try:                          # under load the API sometimes answers with a non-JSON page
-                parts.append(parse_sgs(r.json()))
-                break
-            except ValueError:
-                if attempt == 2:
-                    raise RuntimeError(f"SGS {code}: invalid response for {params['dataInicial']}–"
-                                       f"{params['dataFinal']} after 3 attempts")
-                time.sleep(5 * (attempt + 1))
+        try:
+            for attempt in range(3):
+                r = _get(SGS_URL.format(code=code), params=params, empty_404=True)
+                if r is None:                 # None = no observations in this window
+                    break
+                try:                          # under load the API sometimes answers with a non-JSON page
+                    parts.append(parse_sgs(r.json()))
+                    break
+                except ValueError:
+                    if attempt == 2:
+                        raise RuntimeError(f"SGS {code}: invalid response for {params['dataInicial']}–"
+                                           f"{params['dataFinal']} after 3 attempts")
+                    time.sleep(5 * (attempt + 1))
+        except RuntimeError:
+            if saved is None and cached is not None:
+                saved = cached()
+            covered = (saved is not None and len(saved)
+                       and saved.index.max() >= pd.Timestamp(e) and saved.index.min() <= pd.Timestamp(e))
+            if e >= old_cutoff or not covered:
+                raise
+            print(f"warning: SGS {code} {params['dataInicial']}–{params['dataFinal']} unavailable; "
+                  f"using saved values for that window")
+            parts.append(saved[(saved.index >= pd.Timestamp(s)) & (saved.index <= pd.Timestamp(e))])
         s = date(e.year + 1, 1, 1)
     parts = [x for x in parts if len(x)]
     if not parts:
