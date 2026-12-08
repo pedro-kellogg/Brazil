@@ -1,5 +1,5 @@
 {
-  "last_attempt": "2026-12-08T07:45:08+00:00",
+  "last_attempt": "2026-12-08T21:56:01+00:00",
   "last_attempt_trigger": "schedule",
   "last_attempt_status": "ok",
   "stale": [],
@@ -8,7 +8,7 @@
       "description": "BIS real effective exchange rate, broad basket (64 economies), 2020=100",
       "check_url": "https://data.bis.org/topics/EER/BIS%2CWS_EER%2C1.0/M.R.B.BR",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-31",
       "latest_value": 118.41
     },
@@ -16,15 +16,15 @@
       "description": "BCB SGS 1: BRL per USD, PTAX sell rate, monthly average of daily quotes",
       "check_url": "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-12-31",
-      "latest_value": 5.62606
+      "latest_value": 5.650483333333334
     },
     "us_cpi": {
       "description": "US CPI-U, all items, not seasonally adjusted (BLS; FRED CPIAUCNS, BLS API as backup)",
       "check_url": "https://fred.stlouisfed.org/series/CPIAUCNS",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-31",
       "latest_value": 337.511
     },
@@ -32,7 +32,7 @@
       "description": "IBGE SIDRA 5932: real GDP, % change vs same quarter of previous year",
       "check_url": "https://sidra.ibge.gov.br/tabela/5932",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-09-30",
       "latest_value": 1.1
     },
@@ -40,7 +40,7 @@
       "description": "BCB SGS 4380: monthly GDP at current prices, R$ million",
       "check_url": "https://www3.bcb.gov.br/sgspub/ (series 4380)",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 1173076.4
     },
@@ -48,7 +48,7 @@
       "description": "BCB SGS 4385: monthly GDP at current prices, US$ million",
       "check_url": "https://www3.bcb.gov.br/sgspub/ (series 4385)",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 228520.0
     },
@@ -56,7 +56,7 @@
       "description": "World Bank WDI SP.POP.TOTL: total population (annual)",
       "check_url": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=BR",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2025-12-31",
       "latest_value": 212812405.0
     },
@@ -64,7 +64,7 @@
       "description": "World Bank WDI NY.GDP.PCAP.CD: GDP per capita, current US$ (annual, cross-check)",
       "check_url": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=BR",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2025-12-31",
       "latest_value": 10713.2856869511
     },
@@ -72,7 +72,7 @@
       "description": "IBGE SIDRA 6381 (PNAD Continua): unemployment rate, rolling quarter, %",
       "check_url": "https://sidra.ibge.gov.br/tabela/6381",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-31",
       "latest_value": 5.1
     },
@@ -80,7 +80,7 @@
       "description": "IBGE SIDRA 1737: IPCA, accumulated 12-month change, %",
       "check_url": "https://sidra.ibge.gov.br/tabela/1737",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-31",
       "latest_value": 4.63
     },
@@ -88,7 +88,7 @@
       "description": "BCB SGS 433: IPCA monthly % change (deflator for the real exchange rate; cross-check of IBGE's 12-month figure)",
       "check_url": "https://www3.bcb.gov.br/sgspub/ (series 433)",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 0.14
     },
@@ -96,7 +96,7 @@
       "description": "BCB SGS 11427: IPCA core by exclusion, ex regulated prices and food at home (IPCA-EX0), monthly % change",
       "check_url": "https://www3.bcb.gov.br/sgspub/ (series 11427)",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 0.1
     },
@@ -104,7 +104,7 @@
       "description": "BCB SGS 432: Selic target rate set by Copom, % p.a. (daily)",
       "check_url": "https://www.bcb.gov.br/controleinflacao/historicotaxasjuros",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-12-08",
       "latest_value": 13.75
     },
@@ -112,7 +112,7 @@
       "description": "BCB Focus survey: median expected IPCA inflation over the next 12 months, % (smoothed)",
       "check_url": "https://www.bcb.gov.br/publicacoes/focus",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-12-04",
       "latest_value": 5.5246
     },
@@ -120,15 +120,15 @@
       "description": "Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily (history file; official price feed for the latest day if the file is unavailable)",
       "check_url": "https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
-      "latest_date": "2026-12-04",
-      "latest_value": 14.61
+      "fetched_at": "2026-12-08T21:56:01+00:00",
+      "latest_date": "2026-12-07",
+      "latest_value": 14.57
     },
     "gross_debt": {
       "description": "BCB SGS 13762: general government gross debt (DBGG), % of GDP",
       "check_url": "https://www.bcb.gov.br/estatisticas/estatisticasfiscais",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 83.7
     },
@@ -136,7 +136,7 @@
       "description": "BCB SGS 5793: consolidated public sector primary borrowing requirement (NFSP), 12-month, % of GDP (positive = deficit)",
       "check_url": "https://www.bcb.gov.br/estatisticas/estatisticasfiscais",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": 0.4
     },
@@ -144,7 +144,7 @@
       "description": "BCB SGS 23079: current account, 12-month sum, % of GDP",
       "check_url": "https://www.bcb.gov.br/estatisticas/estatisticassetorexterno",
       "status": "ok",
-      "fetched_at": "2026-12-08T07:45:08+00:00",
+      "fetched_at": "2026-12-08T21:56:01+00:00",
       "latest_date": "2026-10-01",
       "latest_value": -2.34
     }
@@ -165,5 +165,5 @@
       "pass": true
     }
   ],
-  "last_successful_refresh": "2026-12-08T07:45:08+00:00"
+  "last_successful_refresh": "2026-12-08T21:56:01+00:00"
 }
