@@ -1,7 +1,7 @@
-# Latest refresh: 08 Dec 2026, 21:56 UTC (18:56 Brasília)
+# Latest refresh: 09 Dec 2026, 06:48 UTC (03:48 Brasília)
 
 Status: **ok** (trigger: schedule)  
-Last fully successful refresh: 08 Dec 2026, 21:56 UTC (18:56 Brasília)
+Last fully successful refresh: 09 Dec 2026, 06:48 UTC (03:48 Brasília)
 
 ## Series pulled
 
@@ -19,7 +19,7 @@ Last fully successful refresh: 08 Dec 2026, 21:56 UTC (18:56 Brasília)
 | IBGE SIDRA 1737: IPCA, accumulated 12-month change, % | ok | 2026-10-31 | 4.63 | https://sidra.ibge.gov.br/tabela/1737 |
 | BCB SGS 433: IPCA monthly % change (deflator for the real exchange rate; cross-check of IBGE's 12-month figure) | ok | 2026-10-01 | 0.14 | https://www3.bcb.gov.br/sgspub/ (series 433) |
 | BCB SGS 11427: IPCA core by exclusion, ex regulated prices and food at home (IPCA-EX0), monthly % change | ok | 2026-10-01 | 0.1 | https://www3.bcb.gov.br/sgspub/ (series 11427) |
-| BCB SGS 432: Selic target rate set by Copom, % p.a. (daily) | ok | 2026-12-08 | 13.75 | https://www.bcb.gov.br/controleinflacao/historicotaxasjuros |
+| BCB SGS 432: Selic target rate set by Copom, % p.a. (daily) | ok | 2026-12-09 | 13.75 | https://www.bcb.gov.br/controleinflacao/historicotaxasjuros |
 | BCB Focus survey: median expected IPCA inflation over the next 12 months, % (smoothed) | ok | 2026-12-04 | 5.525 | https://www.bcb.gov.br/publicacoes/focus |
 | Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily (history file; official price feed for the latest day if the file is unavailable) | ok | 2026-12-07 | 14.57 | https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos |
 | BCB SGS 13762: general government gross debt (DBGG), % of GDP | ok | 2026-10-01 | 83.7 | https://www.bcb.gov.br/estatisticas/estatisticasfiscais |
