@@ -37,3 +37,4 @@ run_utc,trigger,status,sources_ok,sources_failed,failed,checks_passed
 2026-12-13T09:41:57+00:00,schedule,"partial: 3 of 18 sources failed (usdbrl_m, selic_target, gross_debt)",15,3,usdbrl_m;selic_target;gross_debt,2/2
 2026-12-14T01:52:53+00:00,schedule,"partial: 3 of 18 sources failed (selic_target, gross_debt, current_account_12m)",15,3,selic_target;gross_debt;current_account_12m,2/2
 2026-12-14T10:00:35+00:00,schedule,"partial: 5 of 18 sources failed (usdbrl_m, ipca_m, selic_target…)",13,5,usdbrl_m;ipca_m;selic_target;gross_debt;primary_nfsp_12m,2/2
+2026-12-15T07:38:05+00:00,schedule,ok,18,0,,2/2
