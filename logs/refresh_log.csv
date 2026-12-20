@@ -49,3 +49,4 @@ run_utc,trigger,status,sources_ok,sources_failed,failed,checks_passed
 2026-12-19T01:22:47+00:00,schedule,ok,18,0,,2/2
 2026-12-19T15:27:43+00:00,schedule,ok,18,0,,2/2
 2026-12-20T01:03:42+00:00,schedule,"partial: 3 of 18 sources failed (gdp_yoy, unemployment, ipca_12m)",15,3,gdp_yoy;unemployment;ipca_12m,2/2
+2026-12-20T15:41:22+00:00,schedule,ok,18,0,,2/2
