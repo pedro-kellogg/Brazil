@@ -57,3 +57,4 @@ run_utc,trigger,status,sources_ok,sources_failed,failed,checks_passed
 2026-12-23T02:29:34+00:00,schedule,ok,18,0,,2/2
 2026-12-23T17:14:40+00:00,schedule,"partial: 4 of 18 sources failed (bis_reer, gdp_yoy, unemployment…)",14,4,bis_reer;gdp_yoy;unemployment;ipca_12m,2/2
 2026-12-24T02:42:36+00:00,schedule,"partial: 11 of 18 sources failed (bis_reer, usdbrl_m, gdp_brl_monthly…)",7,11,bis_reer;usdbrl_m;gdp_brl_monthly;gdp_usd_monthly;ipca_m;core_ex0_m;selic_target;focus_ipca12m;gross_debt;primary_nfsp_12m;current_account_12m,2/2
+2026-12-24T17:14:44+00:00,schedule,partial: 1 of 18 sources failed (bis_reer),17,1,bis_reer,2/2
