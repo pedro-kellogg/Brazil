@@ -1,4 +1,4 @@
-# Latest refresh: 26 Dec 2026, 02:23 UTC (23:23 Brasília)
+# Latest refresh: 26 Dec 2026, 16:19 UTC (13:19 Brasília)
 
 Status: **partial: 1 of 18 sources failed (bis_reer)** (trigger: schedule)  
 Last fully successful refresh: 23 Dec 2026, 02:29 UTC (23:29 Brasília)
@@ -21,7 +21,7 @@ Last fully successful refresh: 23 Dec 2026, 02:29 UTC (23:29 Brasília)
 | BCB SGS 11427: IPCA core by exclusion, ex regulated prices and food at home (IPCA-EX0), monthly % change | ok | 2026-11-01 | 0.06 | https://www3.bcb.gov.br/sgspub/ (series 11427) |
 | BCB SGS 432: Selic target rate set by Copom, % p.a. (daily) | ok | 2026-12-26 | 13.75 | https://www.bcb.gov.br/controleinflacao/historicotaxasjuros |
 | BCB Focus survey: median expected IPCA inflation over the next 12 months, % (smoothed) | ok | 2026-12-18 | 5.521 | https://www.bcb.gov.br/publicacoes/focus |
-| Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily (history file; official price feed for the latest day if the file is unavailable) | ok | 2026-12-23 | 13.86 | https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos |
+| Tesouro Direto: NTN-F (Tesouro Prefixado com Juros Semestrais) buy rates, % p.a., daily (history file; official price feed for the latest day if the file is unavailable) | ok | 2026-12-23 | 13.91 | https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos |
 | BCB SGS 13762: general government gross debt (DBGG), % of GDP | ok | 2026-10-01 | 83.28 | https://www.bcb.gov.br/estatisticas/estatisticasfiscais |
 | BCB SGS 5793: consolidated public sector primary borrowing requirement (NFSP), 12-month, % of GDP (positive = deficit) | ok | 2026-10-01 | 0.4 | https://www.bcb.gov.br/estatisticas/estatisticasfiscais |
 | BCB SGS 23079: current account, 12-month sum, % of GDP | ok | 2026-11-01 | -2.37 | https://www.bcb.gov.br/estatisticas/estatisticassetorexterno |
