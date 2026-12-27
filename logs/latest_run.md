@@ -1,4 +1,4 @@
-# Latest refresh: 27 Dec 2026, 01:38 UTC (22:38 Brasília)
+# Latest refresh: 27 Dec 2026, 16:57 UTC (13:57 Brasília)
 
 Status: **partial: 1 of 18 sources failed (bis_reer)** (trigger: schedule)  
 Last fully successful refresh: 23 Dec 2026, 02:29 UTC (23:29 Brasília)
